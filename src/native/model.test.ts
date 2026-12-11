@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { actionBody, belongsTo, codeWake, countAutomations, describeTrigger, selectAutomations, sortAutomations, targetSessionID, type AutomationRow } from "./model.js"
+import { actionBody, belongsTo, canRunNow, codeWake, countAutomations, describeTrigger, selectAutomations, sortAutomations, targetSessionID, type AutomationRow } from "./model.js"
 
 const rows: AutomationRow[] = [
   { id: "aut_a", sessionID: "ses_a", name: "喝水", action: { type: "prompt", prompt: "提醒喝水", to: { session: "ses_a" } }, trigger: { type: "at", at: "in 5 minutes" }, tz: "Asia/Shanghai", directory: "/work/reminders", status: "done", runCount: 1, session: { id: "ses_a", title: "健康提醒" } },
@@ -10,6 +10,14 @@ const rows: AutomationRow[] = [
 ]
 
 describe("automation presentation", () => {
+  test("run now accepts only active timers that are not already running", () => {
+    expect(rows.map((row) => canRunNow(row))).toEqual([false, true, false, false, true])
+    expect(canRunNow({ ...rows[1]!, running: true })).toBe(false)
+  })
+  test("search finds a subagent's model", () => {
+    const withModel: AutomationRow = { ...rows[4]!, action: { type: "prompt", prompt: "triage", to: { subagent: "explore", model: "openai/gpt-6#high" } } }
+    expect(selectAutomations([withModel], { query: "gpt-6" })).toHaveLength(1)
+  })
   test("counts status independently of active and paused", () => {
     expect(countAutomations(rows)).toEqual({ all: 5, active: 3, paused: 1, done: 1 })
     expect(countAutomations([])).toEqual({ all: 0, active: 0, paused: 0, done: 0 })

@@ -16,6 +16,7 @@ function fake(rows: Info[] = [automation()]) {
       list: async (input) => { calls.push(["list", input]); return rows },
       pause: async ({ automationID }) => { calls.push(`pause:${automationID}`); return { ...automation(automationID), status: "paused" } },
       resume: async ({ automationID }) => { calls.push(`resume:${automationID}`); return automation(automationID) },
+      run: async ({ automationID }) => { calls.push(`run:${automationID}`); return { ...automation(automationID), running: true, runCount: 1 } },
       delete: async ({ automationID }) => { calls.push(`delete:${automationID}`) },
     } },
   }
@@ -63,6 +64,12 @@ describe("automation adapter", () => {
     expect((await adapter.resume("aut_1")).status).toBe("active")
     expect(await adapter.remove("aut_1")).toBeUndefined()
     expect(calls).toEqual(["pause:aut_1", "resume:aut_1", "delete:aut_1"])
+  })
+
+  test("run now unwraps the returned automation, including its running flag", async () => {
+    const { adapter, calls } = fake()
+    expect(await adapter.run("aut_1")).toMatchObject({ id: "aut_1", running: true, runCount: 1 })
+    expect(calls).toEqual(["run:aut_1"])
   })
 
   test("pre-aborted signals do no work", async () => {

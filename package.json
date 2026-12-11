@@ -1,6 +1,6 @@
 {
   "name": "@ookam147/opencode-scheduler-tui",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Native OpenCode automation center with session-aware TUI management",
   "main": "dist/native/server.js",
   "types": "dist/native/server.d.ts",
@@ -60,9 +60,9 @@
   },
   "homepage": "https://github.com/ookam147/opencode-scheduler-tui#readme",
   "devDependencies": {
-    "@opencode/client": "2.4.0",
-    "@opencode/plugin": "2.4.0",
-    "@opencode/theme": "2.4.0",
+    "@opencode/client": "2.5.1",
+    "@opencode/plugin": "2.5.1",
+    "@opencode/theme": "2.5.1",
     "@opentui/core": "0.9.4",
     "@opentui/keymap": "0.9.4",
     "@opentui/solid": "0.9.4",
@@ -72,7 +72,7 @@
     "typescript": "^5.7.3"
   },
   "peerDependencies": {
-    "@opencode/plugin": ">=2.4.0 <3",
+    "@opencode/plugin": ">=2.4.6 <3",
     "@opentui/core": ">=0.9.4",
     "@opentui/keymap": ">=0.9.4",
     "@opentui/solid": ">=0.9.4",

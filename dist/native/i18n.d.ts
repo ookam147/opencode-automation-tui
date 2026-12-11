@@ -25,6 +25,7 @@ export declare function words(language?: Language): {
         shell: string;
     };
     sendTo: string;
+    model: string;
     help: string;
     helpTitle: string;
     helpClose: string;
@@ -49,6 +50,7 @@ export declare function words(language?: Language): {
         expired: string;
     };
     failedTag: string;
+    runningTag: string;
     wakes: {
         woke: string;
         quiet: string;
@@ -65,6 +67,7 @@ export declare function words(language?: Language): {
     refresh: string;
     pause: string;
     resume: string;
+    runNow: string;
     remove: string;
     openSession: string;
     clearSearch: string;
@@ -97,6 +100,8 @@ export declare function words(language?: Language): {
     sessionRequired: string;
     resumeTitle: string;
     resumeMessage: string;
+    runTitle: string;
+    runMessage: (name: string) => string;
     deleteTitle: string;
     deleteMessage: (name: string, session: string) => string;
     confirmDelete: string;

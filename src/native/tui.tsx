@@ -12,6 +12,7 @@ import { FILTERS, LANGUAGES, normalizeSettings, REFRESH_CHOICES, SCOPES, SORTS, 
 import { AutomationWindow, type AutomationWindowTheme } from "./window.js"
 
 export const id = "opencode-scheduler"
+const RUNNING_REFRESH_MS = 2_000
 
 export default Plugin.define({
   id,
@@ -141,6 +142,13 @@ export default Plugin.define({
         onCleanup(() => clearInterval(interval))
       })
 
+      // Follow a shell or code run closely until it finishes, whatever the refresh setting.
+      createEffect(() => {
+        if (!rows().some((row) => row.running)) return
+        const interval = setInterval(() => { if (!refreshing) void refresh(true) }, RUNNING_REFRESH_MS)
+        onCleanup(() => clearInterval(interval))
+      })
+
       // Cover the conversation above the message box, never the sidebar or the message box itself.
       const measure = () => {
         if (!box || box.isDestroyed) return
@@ -172,6 +180,10 @@ export default Plugin.define({
         resume={async (row) => {
           const confirmed = await context.ui.dialog.confirm({ title: text().resumeTitle, message: text().resumeMessage })
           if (confirmed && !disposed) { await api.resume(row.id); await refresh() }
+        }}
+        runNow={async (row) => {
+          const confirmed = await context.ui.dialog.confirm({ title: text().runTitle, message: text().runMessage(row.name || row.id) })
+          if (confirmed && !disposed) { await api.run(row.id); await refresh() }
         }}
         remove={async (row) => {
           const confirmed = await context.ui.dialog.confirm({ title: text().deleteTitle, message: text().deleteMessage(row.name || row.id, row.session?.title || row.sessionID || "—"), label: { confirm: text().confirmDelete, cancel: text().cancel } })

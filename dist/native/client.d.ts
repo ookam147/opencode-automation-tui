@@ -1,6 +1,6 @@
 import type { OpenCodeClient } from "@opencode/client";
 import { type Automation, type AutomationRow } from "./model";
-type AutomationAPI = Pick<OpenCodeClient["experimental"]["automation"], "list" | "pause" | "resume" | "delete">;
+type AutomationAPI = Pick<OpenCodeClient["experimental"]["automation"], "list" | "pause" | "resume" | "run" | "delete">;
 export type AutomationClientSource = {
     experimental: {
         automation: AutomationAPI;
@@ -18,6 +18,8 @@ export declare function createAutomationClient(client: AutomationClientSource, l
     }): Promise<AutomationRow[]>;
     pause(id: string): Promise<Automation>;
     resume(id: string): Promise<Automation>;
+    /** Runs once right away; the schedule keeps its next slot. */
+    run(id: string): Promise<Automation>;
     remove(id: string): Promise<void>;
 };
 export {};

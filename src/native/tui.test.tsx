@@ -17,6 +17,7 @@ function host(route: { type: string; sessionID?: string }, saved: Record<string,
   const deletions: string[] = []
   const confirmations: unknown[] = []
   const reads: unknown[] = []
+  const runs: string[] = []
   const state: { slot?: Claim; released: boolean; signal?: AbortSignal; finishPause?: () => void; confirmDelete: boolean } = { released: false, confirmDelete: false }
   const white = "#ffffff"
   const context = {
@@ -27,7 +28,8 @@ function host(route: { type: string; sessionID?: string }, saved: Record<string,
       }, pause: async () => {
         await new Promise<void>((resolve) => { state.finishPause = resolve })
         return { id: "aut_test", action: { type: "prompt", prompt: "提醒喝水", to: { session: "ses_test" } }, trigger: { type: "at", at: "in 5 minutes" }, tz: "UTC", directory: "/work", status: "paused", runCount: 0 }
-      }, delete: async ({ automationID }: { automationID: string }) => { deletions.push(automationID) } } },
+      }, run: async ({ automationID }: { automationID: string }) => { runs.push(automationID) },
+      delete: async ({ automationID }: { automationID: string }) => { deletions.push(automationID) } } },
     },
     data: { session: { get: (id: string) => id === "ses_test" ? { id, title: "会话标题" } : undefined } },
     keymap: { layer: (factory: () => Layer) => { layers.push(factory()) } },
@@ -45,7 +47,7 @@ function host(route: { type: string; sessionID?: string }, saved: Record<string,
     } },
     theme: { text: { base: white, muted: white, faint: white, action: { primary: { selected: white } }, feedback: { success: { base: white }, warning: { base: white }, error: { base: white }, info: { base: white } } }, background: { base: "#101010", raised: { high: "#333333" } }, border: { base: white } },
   } as unknown as Plugin.Context
-  return { context, layers, toasts, navigation, reads, state, deletions, confirmations, selects, answers, writes }
+  return { context, layers, toasts, navigation, reads, runs, state, deletions, confirmations, selects, answers, writes }
 }
 
 const settle = async (app: { flush(): Promise<void> | void }) => { await new Promise((resolve) => setTimeout(resolve, 20)); await app.flush() }
@@ -149,7 +151,11 @@ describe("V2 native TUI host integration", () => {
       expect(app.captureCharFrame()).toContain("原生提醒")
       expect(app.captureCharFrame()).not.toContain("新建")
       const keys = h.layers.at(-1)!.commands!
-      expect(keys.some((item) => item.bind === "n")).toBe(false)
+      // Run now asks first; declining sends nothing.
+      await keys.find((item) => item.bind === "n")!.run()
+      await settle(app)
+      expect(h.confirmations).toEqual([expect.objectContaining({ title: "立即运行" })])
+      expect(h.runs).toEqual([])
       await keys.find((item) => item.bind === "p")!.run()
       await new Promise((resolve) => setTimeout(resolve, 0))
       expect(h.state.finishPause).toBeDefined()

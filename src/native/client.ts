@@ -1,7 +1,7 @@
 import type { OpenCodeClient } from "@opencode/client"
 import { targetSessionID, type Automation, type AutomationRow, type AutomationSession } from "./model"
 
-type AutomationAPI = Pick<OpenCodeClient["experimental"]["automation"], "list" | "pause" | "resume" | "delete">
+type AutomationAPI = Pick<OpenCodeClient["experimental"]["automation"], "list" | "pause" | "resume" | "run" | "delete">
 export type AutomationClientSource = { experimental: { automation: AutomationAPI } }
 type AutomationInfo = Awaited<ReturnType<AutomationAPI["pause"]>>
 /** Reads a session the host already holds; the window never fetches sessions itself. */
@@ -50,6 +50,10 @@ export function createAutomationClient(client: AutomationClientSource, lookup: S
     },
     async resume(id: string): Promise<Automation> {
       return toAutomation(await api.resume({ automationID: id }))
+    },
+    /** Runs once right away; the schedule keeps its next slot. */
+    async run(id: string): Promise<Automation> {
+      return toAutomation(await api.run({ automationID: id }))
     },
     async remove(id: string): Promise<void> {
       await api.delete({ automationID: id })

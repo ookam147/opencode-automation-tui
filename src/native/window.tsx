@@ -3,7 +3,7 @@ import type { BoxRenderable, KeyEvent, RGBA, ScrollBoxRenderable } from "@opentu
 import { useTerminalDimensions } from "@opentui/solid"
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, type Accessor, type JSX } from "solid-js"
 import { clockTime, columns, fit, nextLabel, relativeTime, STATUS_GLYPHS } from "./format"
-import { actionBody, belongsTo, codeWake, countAutomations, selectAutomations, sortAutomations, targetSessionID,
+import { actionBody, belongsTo, canRunNow, codeWake, countAutomations, selectAutomations, sortAutomations, targetSessionID,
   type AutomationAction, type AutomationFilter, type AutomationSort, type AutomationRow, type AutomationTrigger } from "./model"
 import { words, type Language } from "./i18n"
 import { FILTERS, SCOPES, type Scope, type TimeFormat } from "./settings"
@@ -28,6 +28,8 @@ export type AutomationWindowProps = {
   refresh(): void | Promise<void>
   pause(row: AutomationRow): void | Promise<void>
   resume(row: AutomationRow): void | Promise<void>
+  /** Runs an active timer once now; the shortcut is hidden without it. */
+  runNow?(row: AutomationRow): void | Promise<void>
   remove(row: AutomationRow): void | Promise<void>
   openSession(row: AutomationRow): void | Promise<void>
   close(): void | Promise<void>
@@ -170,6 +172,8 @@ export function AutomationWindow(props: AutomationWindowProps) {
     if (row?.status === "paused") void invoke(() => props.resume(row))
   }
   const remove = () => { const row = selected(); if (row) void invoke(() => props.remove(row)) }
+  const runnable = (row: AutomationRow | undefined): row is AutomationRow => !!row && !!props.runNow && canRunNow(row)
+  const runNow = () => { const row = selected(); if (runnable(row)) void invoke(() => props.runNow!(row)) }
   const open = () => { const row = selected(); if (row && targetSessionID(row)) void invoke(() => props.openSession(row)) }
   const settings = () => { if (props.openSettings) void invoke(() => props.openSettings!()) }
   const [helping, setHelping] = createSignal(false)
@@ -183,7 +187,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
     { key: "s", run: () => setScope(scope() === "all" ? "current" : "all") },
     { key: "escape", run: escape },
     { key: "r", run: () => { void invoke(props.refresh) } }, { key: "p", run: toggle },
-    { key: "d", run: remove }, { key: "o", run: open }, { key: "c", run: settings }, { key: "h", run: toggleHelp },
+    { key: "n", run: runNow }, { key: "d", run: remove }, { key: "o", run: open }, { key: "c", run: settings }, { key: "h", run: toggleHelp },
     { key: "pageup", run: () => detail?.scrollBy(-Math.max(1, detail.height - 1)) },
     { key: "pagedown", run: () => detail?.scrollBy(Math.max(1, detail.height - 1)) },
   ].map((action) => ({ ...action, run: () => { if (!searching()) action.run() } }))
@@ -243,6 +247,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
       { key: "/", label: text().search },
       { key: "r", label: text().refresh },
       ...(row?.status === "active" ? [{ key: "p", label: text().pause }] : row?.status === "paused" ? [{ key: "p", label: text().resume }] : []),
+      ...(runnable(row) ? [{ key: "n", label: text().runNow }] : []),
       ...(row ? [{ key: "d", label: text().remove }] : []),
       ...(row && targetSessionID(row) ? [{ key: "o", label: text().openSession }] : []),
       ...(props.openSettings ? [{ key: "c", label: text().settings }] : []),
@@ -290,7 +295,8 @@ export function AutomationWindow(props: AutomationWindowProps) {
             const marker = () => { const kind = actionKind(row.action); return kind ? `${ACTION_GLYPHS[kind]} ` : "" }
             /** The last run failed (an active retry, or the reason it paused); say so without opening the details. */
             const failed = () => row.status !== "done" && row.lastOutcome === "failed" ? ` ${text().failedTag}` : ""
-            const room = () => nameWidth() - columns(marker()) - columns(failed())
+            const running = () => row.running ? ` ${text().runningTag}` : ""
+            const room = () => nameWidth() - columns(marker()) - columns(failed()) - columns(running())
             /** Unpadded, so the failure tag follows the name; the padding goes after the tag instead. */
             const name = () => fit(title(row), room()).trimEnd()
             const pad = () => " ".repeat(Math.max(0, room() - columns(name())))
@@ -304,6 +310,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
                   ? <b style={{ fg: theme().accent }}>{name()}</b>
                   : <span style={{ fg: row.status === "done" ? theme().muted : theme().text }}>{name()}</span>}
                 <span style={{ fg: theme().error }}>{failed()}</span>
+                <span style={{ fg: theme().info }}>{running()}</span>
                 <span style={{ fg: theme().muted }}>{pad()}</span>
                 <span style={{ fg: theme().muted }}>{whenWidth() ? `  ${fit(describeTrigger(row.trigger), whenWidth())}` : ""}</span>
                 <span style={{ fg: row.status === "active" ? theme().text : faint() }}>{`  ${fit(nextLabel(row, now(), language(), timeFormat()), nextWidth(), "right")}`}</span>
@@ -346,6 +353,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
       return sessionName(row().target) || current.to.session
     }
     const subagent = () => { const current = action(); return current.type === "prompt" ? current.to.subagent : undefined }
+    const model = () => { const current = action(); return current.type === "prompt" ? current.to.model : undefined }
     const eventArgs = () => {
       const trigger = row().trigger
       return trigger.type === "event" && trigger.args && Object.keys(trigger.args).length ? JSON.stringify(trigger.args) : undefined
@@ -360,6 +368,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
       <text wrapMode="none" flexShrink={0}>
         <span style={{ fg: statusColor(row().status) }}>{`${STATUS_GLYPHS[row().status]} ${text().statuses[row().status]}`}</span>
         <span style={{ fg: faint() }}>{`  ·  ${describeTrigger(row().trigger)}`}</span>
+        <Show when={row().running}><span style={{ fg: theme().info }}>{`  ·  ${text().runningTag}`}</span></Show>
       </text>
       <box height={1} flexShrink={0} />
       <Field label={text().next}>{row().status === "active" && row().nextDueAt !== undefined
@@ -384,6 +393,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
       <box flexShrink={0} border={["left"]} borderColor={actionColor(action())} paddingLeft={1} marginTop={0}>
         <text fg={theme().text} wrapMode="word">{actionBody(action()).trim() || "—"}</text>
       </box>
+      <Show when={model()}>{(value) => <Field label={text().model}>{value()}</Field>}</Show>
       <Show when={sendTo()}>{(value) => <Field label={text().sendTo}>{value()}</Field>}</Show>
       <Show when={row().lastOutput}>{(value) =>
         <>
@@ -412,6 +422,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
         <Show when={row().status !== "done"}>
           <Button hotkey="p" label={row().status === "active" ? text().pause : text().resume} color={theme().warning} run={toggle} />
         </Show>
+        <Show when={runnable(row())}><Button hotkey="n" label={text().runNow} color={theme().success} run={runNow} /></Show>
         <Button hotkey="d" label={text().remove} color={theme().error} run={remove} />
         <Show when={targetSessionID(row())}><Button hotkey="o" label={text().openSession} color={theme().accent} run={open} /></Show>
       </box>

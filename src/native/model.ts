@@ -1,11 +1,14 @@
-/** Mirrors `Automation.Info` from OpenCode 2.4; timestamps are epoch milliseconds. */
+/** Mirrors `Automation.Info` from OpenCode 2.5; timestamps are epoch milliseconds. */
 export type AutomationTrigger =
   | { type: "at"; at: string; tz?: string }
   | { type: "every"; every: string; tz?: string }
   | { type: "cron"; cron: string; tz?: string }
   | { type: "event"; server: string; event: string; args?: Record<string, unknown> }
 
-export type AutomationTarget = { session: string; subagent?: never } | { subagent: string; session?: never }
+export type AutomationTarget =
+  | { session: string; subagent?: never; model?: never }
+  /** `model` is `providerID/modelID[#variant]` for the child session; omitted, the agent's own model applies. */
+  | { subagent: string; session?: never; model?: string }
 
 export type AutomationAction =
   | { type: "prompt"; prompt: string; to: AutomationTarget }
@@ -33,6 +36,8 @@ export type Automation = {
   lastRunAt?: number
   lastOutcome?: AutomationOutcome
   lastOutput?: string
+  /** A shell or code run is still in progress in the server process; prompts only enqueue and never set it. */
+  running?: boolean
   /** JSON a code action keeps between runs. */
   state?: unknown
   time?: { created: number; updated: number }
@@ -61,6 +66,11 @@ export function codeWake(row: Pick<Automation, "action" | "lastOutcome" | "lastO
   if (row.action.type !== "code" || (row.lastOutcome !== "fired" && row.lastOutcome !== "late")) return undefined
   const first = row.lastOutput?.split("\n", 1)[0] ?? ""
   return HANDOFF.test(first) ? "woke" : "quiet"
+}
+
+/** "Run now" accepts only active timers; an event watch's action expects the event that triggered it. */
+export function canRunNow(row: Pick<Automation, "status" | "trigger" | "running">) {
+  return row.status === "active" && row.trigger.type !== "event" && !row.running
 }
 
 /** Whether an automation concerns a session: created there, or prompting it. */
@@ -98,6 +108,7 @@ export function selectAutomations(rows: AutomationRow[], options: {
     const action = row.action
     return !query || [row.id, row.name, actionBody(action), action.type,
       action.type === "prompt" ? action.to.subagent ?? action.to.session : undefined,
+      action.type === "prompt" ? action.to.model : undefined,
       row.sessionID, row.session?.title, row.target?.title, row.directory,
       describeTrigger(row.trigger), row.tz, row.lastOutput]
       .some((value) => value?.toLocaleLowerCase().includes(query))

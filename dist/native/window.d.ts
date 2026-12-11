@@ -23,6 +23,8 @@ export type AutomationWindowProps = {
     refresh(): void | Promise<void>;
     pause(row: AutomationRow): void | Promise<void>;
     resume(row: AutomationRow): void | Promise<void>;
+    /** Runs an active timer once now; the shortcut is hidden without it. */
+    runNow?(row: AutomationRow): void | Promise<void>;
     remove(row: AutomationRow): void | Promise<void>;
     openSession(row: AutomationRow): void | Promise<void>;
     close(): void | Promise<void>;

@@ -1,4 +1,4 @@
-/** Mirrors `Automation.Info` from OpenCode 2.4; timestamps are epoch milliseconds. */
+/** Mirrors `Automation.Info` from OpenCode 2.5; timestamps are epoch milliseconds. */
 export type AutomationTrigger = {
     type: "at";
     at: string;
@@ -20,9 +20,13 @@ export type AutomationTrigger = {
 export type AutomationTarget = {
     session: string;
     subagent?: never;
-} | {
+    model?: never;
+}
+/** `model` is `providerID/modelID[#variant]` for the child session; omitted, the agent's own model applies. */
+ | {
     subagent: string;
     session?: never;
+    model?: string;
 };
 export type AutomationAction = {
     type: "prompt";
@@ -56,6 +60,8 @@ export type Automation = {
     lastRunAt?: number;
     lastOutcome?: AutomationOutcome;
     lastOutput?: string;
+    /** A shell or code run is still in progress in the server process; prompts only enqueue and never set it. */
+    running?: boolean;
     /** JSON a code action keeps between runs. */
     state?: unknown;
     time?: {
@@ -82,6 +88,8 @@ export declare function targetSessionID(row: Automation): string | undefined;
  * Undefined for other actions, which always prompt (or never do), and for runs that did not succeed.
  */
 export declare function codeWake(row: Pick<Automation, "action" | "lastOutcome" | "lastOutput">): "woke" | "quiet" | undefined;
+/** "Run now" accepts only active timers; an event watch's action expects the event that triggered it. */
+export declare function canRunNow(row: Pick<Automation, "status" | "trigger" | "running">): boolean;
 /** Whether an automation concerns a session: created there, or prompting it. */
 export declare function belongsTo(row: Automation, sessionID: string | undefined): boolean;
 /** The body of an action: its prompt, script or command. */

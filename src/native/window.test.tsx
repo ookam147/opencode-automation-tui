@@ -22,7 +22,7 @@ async function mount(rows: AutomationRow[], width = 110, height = 26, language: 
   const app = await testRender(() => <AutomationWindow language={() => language} rows={items} loading={loading} error={error}
     currentSessionID={() => "session-1"} theme={() => theme}
     refresh={() => { calls.push("refresh") }} pause={(row) => { calls.push(`pause:${row.id}`) }}
-    resume={(row) => { calls.push(`resume:${row.id}`) }} remove={(row) => { calls.push(`remove:${row.id}`); setItems(items().filter((item) => item.id !== row.id)) }}
+    resume={(row) => { calls.push(`resume:${row.id}`) }} runNow={(row) => { calls.push(`run:${row.id}`) }} remove={(row) => { calls.push(`remove:${row.id}`); setItems(items().filter((item) => item.id !== row.id)) }}
     openSession={(row) => { calls.push(`open:${row.id}`) }} close={() => { calls.push("close") }}
   />, { width, height })
   await app.flush()
@@ -329,6 +329,30 @@ describe("automation window", () => {
       await m.key("k")
       await m.key("p")
       expect(m.calls).toContain("pause:a")
+    } finally { m.app.renderer.destroy() }
+  })
+  test("runs only active timers now, and shows running and a subagent's model", async () => {
+    const watch: AutomationRow = { ...row("watch"), trigger: { type: "event", server: "github", event: "push" } }
+    const busy: AutomationRow = { ...row("busy"), action: { type: "shell", command: "make" }, running: true }
+    const sub: AutomationRow = { ...row("sub"), action: { type: "prompt", prompt: "triage", to: { subagent: "explore", model: "openai/gpt-6" } } }
+    const m = await mount([row("a"), row("b", "paused"), watch, busy, sub], 150, 44)
+    try {
+      expect(m.app.captureCharFrame()).toContain("n 立即运行")
+      await m.key("n")
+      expect(m.calls).toContain("run:a")
+      for (let i = 0; i < 3; i++) {
+        await m.key("j")
+        expect(m.app.captureCharFrame()).not.toContain("n 立即运行")
+        await m.key("n")
+      }
+      expect(m.calls.filter((call) => call.startsWith("run:"))).toEqual(["run:a"])
+      expect(m.app.captureCharFrame().split("\n").find((line) => line.includes("Task busy") && line.includes("每隔"))).toContain("执行中")
+      await m.key("j")
+      const frame = m.app.captureCharFrame()
+      expect(frame).toContain("openai/gpt-6")
+      expect(frame).toMatch(/模型\s+openai\/gpt-6/)
+      await m.key("n")
+      expect(m.calls).toContain("run:sub")
     } finally { m.app.renderer.destroy() }
   })
   test("filters native status and current/all session scope", async () => {

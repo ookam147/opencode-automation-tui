@@ -17,6 +17,9 @@ function codeWake(row) {
 `, 1)[0] ?? "";
   return HANDOFF.test(first) ? "woke" : "quiet";
 }
+function canRunNow(row) {
+  return row.status === "active" && row.trigger.type !== "event" && !row.running;
+}
 function belongsTo(row, sessionID) {
   return !!sessionID && (row.sessionID === sessionID || targetSessionID(row) === sessionID);
 }
@@ -56,6 +59,7 @@ function selectAutomations(rows, options = {}) {
       actionBody(action),
       action.type,
       action.type === "prompt" ? action.to.subagent ?? action.to.session : undefined,
+      action.type === "prompt" ? action.to.model : undefined,
       row.sessionID,
       row.session?.title,
       row.target?.title,
@@ -129,6 +133,9 @@ function createAutomationClient(client, lookup = () => {
     async resume(id) {
       return toAutomation(await api.resume({ automationID: id }));
     },
+    async run(id) {
+      return toAutomation(await api.run({ automationID: id }));
+    },
     async remove(id) {
       await api.delete({ automationID: id });
     }
@@ -183,6 +190,7 @@ var zh = {
   action: "\u52A8\u4F5C",
   actions: { prompt: "\u63D0\u793A\u8BCD", subagent: "\u5B50\u4EE3\u7406", code: "Code Mode \u811A\u672C", shell: "Shell \u547D\u4EE4" },
   sendTo: "\u53D1\u9001\u5230",
+  model: "\u6A21\u578B",
   help: "\u5E2E\u52A9",
   helpTitle: "\u5E2E\u52A9",
   helpClose: "\u8FD4\u56DE",
@@ -195,19 +203,24 @@ var zh = {
       ["\u21B3", "\u5B50\u4EE3\u7406\uFF1A\u53D1\u7ED9\u5B50\u4EE3\u7406\uFF0C\u5524\u9192 AI"],
       ["\u03BB", "Code Mode \u811A\u672C\uFF1A\u8FD0\u884C\u811A\u672C\uFF0C\u6309\u9700\u5524\u9192 AI"],
       ["$", "Shell \u547D\u4EE4\uFF1A\u8FD0\u884C\u547D\u4EE4\uFF0C\u4E0D\u8C03\u7528 AI"],
-      ["\u5931\u8D25", "\u4E0A\u6B21\u8FD0\u884C\u5931\u8D25"]
+      ["\u5931\u8D25", "\u4E0A\u6B21\u8FD0\u884C\u5931\u8D25"],
+      ["\u6267\u884C\u4E2D", "Shell \u547D\u4EE4\u6216\u811A\u672C\u6B63\u5728\u8FD0\u884C"]
     ] },
     { title: "\u56DB\u79CD\u52A8\u4F5C", items: [
       ["\u63D0\u793A\u8BCD", "\u89E6\u53D1\u65F6\u628A\u63D0\u793A\u8BCD\u53D1\u8FDB\u76EE\u6807\u4F1A\u8BDD\uFF0C\u4F1A\u8BDD\u91CC\u7684 AI \u63A5\u7740\u5904\u7406\uFF0C\u56DE\u590D\u51FA\u73B0\u5728\u90A3\u4E2A\u4F1A\u8BDD\u91CC\u3002"],
       ["\u5B50\u4EE3\u7406", "\u6BCF\u6B21\u89E6\u53D1\u65B0\u5F00\u4E00\u4E2A\u5B50\u4F1A\u8BDD\uFF0C\u4EA4\u7ED9\u6307\u5B9A\u7684\u5B50\u4EE3\u7406\u5904\u7406\u3002\u7ED3\u679C\u53EA\u7559\u5728\u5B50\u4F1A\u8BDD\u91CC\uFF0C\u539F\u4F1A\u8BDD\u6536\u4E0D\u5230\u6D88\u606F\uFF0C\u539F\u6765\u7684 AI \u4E5F\u4E0D\u4F1A\u88AB\u53EB\u9192\uFF1B\u8981\u770B\u7ED3\u679C\uFF0C\u9700\u4ECE\u4F1A\u8BDD\u5217\u8868\u6253\u5F00\u90A3\u4E2A\u5B50\u4F1A\u8BDD\u3002"],
-      ["Code Mode", "\u8FD0\u884C\u4E00\u6BB5\u811A\u672C\uFF0C\u4E0D\u8C03\u7528 AI\u3002\u811A\u672C\u53EF\u4EE5\u67E5\u6570\u636E\uFF08\u4F8B\u5982\u7528 fetch \u8BF7\u6C42\u63A5\u53E3\uFF09\uFF0C\u8FD4\u56DE send \u65F6\u624D\u5524\u9192 AI\uFF0C\u8FD4\u56DE done \u65F6\u7ED3\u675F\u4EFB\u52A1\uFF0C\u8FD4\u56DE state \u7559\u7ED9\u4E0B\u6B21\u8FD0\u884C\u3002\u5355\u6B21\u9650\u65F6 30 \u79D2\uFF0C\u8FDE\u7EED\u5931\u8D25 3 \u6B21\u81EA\u52A8\u6682\u505C\u3002"],
+      ["Code Mode", "\u8FD0\u884C\u4E00\u6BB5\u811A\u672C\uFF0C\u4E0D\u8C03\u7528 AI\u3002\u811A\u672C\u53EF\u4EE5\u67E5\u6570\u636E\uFF08\u4F8B\u5982\u7528 fetch \u8BF7\u6C42\u63A5\u53E3\uFF09\uFF0C\u8FD4\u56DE send \u65F6\u624D\u5524\u9192 AI\uFF0C\u8FD4\u56DE done \u65F6\u7ED3\u675F\u4EFB\u52A1\uFF0C\u8FD4\u56DE state \u7559\u7ED9\u4E0B\u6B21\u8FD0\u884C\u3002\u5355\u6B21\u9650\u65F6 30 \u79D2\uFF1B\u8FD0\u884C\u5931\u8D25\u4F1A\u8BB0\u5F55\u4E0B\u6765\uFF0C\u4E0B\u6B21\u7167\u5E38\u8FD0\u884C\u3002"],
       ["Shell", "\u5728\u4EFB\u52A1\u76EE\u5F55\u91CC\u8FD0\u884C\u4E00\u6761\u56FA\u5B9A\u547D\u4EE4\uFF0C\u4E0D\u8C03\u7528 AI\uFF0C\u8BB0\u5F55\u9000\u51FA\u7801\u548C\u8F93\u51FA\u3002"]
     ] },
     { title: "\u8BE6\u60C5\u91CC\u7684\u5B57\u6BB5", items: [
       ["\u4E0A\u6B21", "\u4E0A\u6B21\u8FD0\u884C\u7684\u65F6\u95F4\u548C\u7ED3\u679C\u3002Code Mode \u4F1A\u6CE8\u660E\u8FD9\u6B21\u662F\u5426\u5524\u9192\u4E86 AI\u3002"],
       ["\u4E0A\u6B21\u8F93\u51FA", "\u4E0A\u6B21\u8FD0\u884C\u7559\u4E0B\u7684\u8BB0\u5F55\uFF1AShell \u7684\u9000\u51FA\u7801\u548C\u8F93\u51FA\u3001\u811A\u672C\u7684\u65E5\u5FD7\u3001\u6682\u505C\u539F\u56E0\u7B49\u3002"],
       ["\u4FDD\u5B58\u7684\u72B6\u6001", "Code Mode \u811A\u672C\u7559\u7ED9\u4E0B\u6B21\u8FD0\u884C\u7684\u6570\u636E\u3002"],
-      ["\u53D1\u9001\u5230", "\u63D0\u793A\u8BCD\u53D1\u5F80\u7684\u4F1A\u8BDD\uFF1B\u53EA\u6709\u53D1\u5230\u521B\u5EFA\u4F1A\u8BDD\u4EE5\u5916\u7684\u4F1A\u8BDD\u65F6\u624D\u663E\u793A\u3002"]
+      ["\u53D1\u9001\u5230", "\u63D0\u793A\u8BCD\u53D1\u5F80\u7684\u4F1A\u8BDD\uFF1B\u53EA\u6709\u53D1\u5230\u521B\u5EFA\u4F1A\u8BDD\u4EE5\u5916\u7684\u4F1A\u8BDD\u65F6\u624D\u663E\u793A\u3002"],
+      ["\u6A21\u578B", "\u5B50\u4EE3\u7406\u4EFB\u52A1\u6307\u5B9A\u7684\u6A21\u578B\uFF1B\u672A\u6307\u5B9A\u65F6\u7528\u5B50\u4EE3\u7406\u81EA\u5DF1\u7684\u6A21\u578B\u3002"]
+    ] },
+    { title: "\u7ACB\u5373\u8FD0\u884C", items: [
+      ["n", "\u9A6C\u4E0A\u8FD0\u884C\u4E00\u6B21\u8FD0\u884C\u4E2D\u7684\u5B9A\u65F6\u4EFB\u52A1\uFF0C\u8BA1\u5165\u8FD0\u884C\u6B21\u6570\uFF0C\u4E0B\u6B21\u65F6\u95F4\u4E0D\u53D8\u3002\u5DF2\u6682\u505C\u3001\u5DF2\u7ED3\u675F\u7684\u4EFB\u52A1\u548C\u4E8B\u4EF6\u76D1\u542C\u4E0D\u80FD\u7ACB\u5373\u8FD0\u884C\u3002"]
     ] }
   ],
   automationID: "\u4EFB\u52A1 ID",
@@ -222,6 +235,7 @@ var zh = {
     expired: "\u5DF2\u8FC7\u671F"
   },
   failedTag: "\u5931\u8D25",
+  runningTag: "\u6267\u884C\u4E2D",
   wakes: { woke: "\u5DF2\u5524\u9192 AI", quiet: "\u672A\u5524\u9192 AI" },
   savedState: "\u4FDD\u5B58\u7684\u72B6\u6001",
   done: "\u5B8C\u6210",
@@ -235,6 +249,7 @@ var zh = {
   refresh: "\u5237\u65B0",
   pause: "\u6682\u505C",
   resume: "\u6062\u590D",
+  runNow: "\u7ACB\u5373\u8FD0\u884C",
   remove: "\u5220\u9664",
   openSession: "\u6253\u5F00\u4F1A\u8BDD",
   clearSearch: "\u6E05\u9664\u641C\u7D22",
@@ -267,6 +282,9 @@ var zh = {
   sessionRequired: "\u8BF7\u5148\u6253\u5F00\u4E00\u4E2A\u4F1A\u8BDD\uFF0C\u518D\u67E5\u770B\u81EA\u52A8\u5316\u4EFB\u52A1\u3002",
   resumeTitle: "\u6062\u590D\u81EA\u52A8\u5316\u4EFB\u52A1",
   resumeMessage: "\u9519\u8FC7\u7684\u4E00\u6B21\u6027\u4EFB\u52A1\u4F1A\u7ACB\u5373\u8865\u8DD1\u4E00\u6B21\uFF1B\u91CD\u590D\u4EFB\u52A1\u4ECE\u4E0B\u4E00\u4E2A\u65F6\u95F4\u69FD\u6062\u590D\uFF1B\u4E8B\u4EF6\u76D1\u542C\u4ECE\u4FDD\u5B58\u7684\u4F4D\u7F6E\u7EE7\u7EED\u3002\u662F\u5426\u7EE7\u7EED\uFF1F",
+  runTitle: "\u7ACB\u5373\u8FD0\u884C",
+  runMessage: (name) => `\u73B0\u5728\u8FD0\u884C\u4E00\u6B21\u300C${name}\u300D\u5417\uFF1F
+\u8BA1\u5165\u8FD0\u884C\u6B21\u6570\uFF0C\u4E0B\u6B21\u8FD0\u884C\u65F6\u95F4\u4E0D\u53D8\u3002`,
   deleteTitle: "\u5220\u9664\u81EA\u52A8\u5316\u4EFB\u52A1",
   deleteMessage: (name, session) => `\u786E\u5B9A\u5220\u9664\u300C${name}\u300D\u5417\uFF1F
 \u521B\u5EFA\u4F1A\u8BDD\uFF1A${session}
@@ -306,6 +324,7 @@ var en = {
   action: "Action",
   actions: { prompt: "Prompt", subagent: "Subagent", code: "Code Mode script", shell: "Shell command" },
   sendTo: "Sends to",
+  model: "Model",
   help: "Help",
   helpTitle: "Help",
   helpClose: "Back",
@@ -318,19 +337,24 @@ var en = {
       ["\u21B3", "Subagent: sent to a subagent, wakes an agent"],
       ["\u03BB", "Code Mode script: wakes an agent only when needed"],
       ["$", "Shell command: no AI call"],
-      ["failed", "The last run failed"]
+      ["failed", "The last run failed"],
+      ["running", "A shell command or script is running now"]
     ] },
     { title: "Actions", items: [
       ["Prompt", "Sends the prompt into the target session; the agent there handles it and replies in that session."],
       ["Subagent", "Each run opens a new child session and hands the prompt to the named subagent. The result stays in that child session: the original session gets no message and its agent is not woken. Open the child session from the session list to see it."],
-      ["Code Mode", "Runs a script without calling AI. The script can read data (for example with fetch); returning send wakes an agent, done ends the automation, and state is kept for the next run. Each run is capped at 30 seconds; 3 failures in a row pause it."],
+      ["Code Mode", "Runs a script without calling AI. The script can read data (for example with fetch); returning send wakes an agent, done ends the automation, and state is kept for the next run. Each run is capped at 30 seconds; a failed run is recorded and the next one runs on schedule."],
       ["Shell", "Runs one fixed command in the automation's directory without calling AI, and records its exit code and output."]
     ] },
     { title: "Detail fields", items: [
       ["Last", "When it last ran and how that went. For Code Mode, whether that run woke an agent."],
       ["Last output", "What the last run left behind: a shell's exit code and output, a script's logs, or why it paused."],
       ["Saved state", "Data a Code Mode script keeps for its next run."],
-      ["Sends to", "The session the prompt goes to; shown only when it is not the creating session."]
+      ["Sends to", "The session the prompt goes to; shown only when it is not the creating session."],
+      ["Model", "The model a subagent automation asks for; without one, the subagent's own model applies."]
+    ] },
+    { title: "Run now", items: [
+      ["n", "Runs an active timer once right away. It counts as a normal run and the next run time stays put. Paused or done automations and event watches cannot run now."]
     ] }
   ],
   automationID: "Automation ID",
@@ -345,6 +369,7 @@ var en = {
     expired: "Expired"
   },
   failedTag: "failed",
+  runningTag: "running",
   wakes: { woke: "woke an agent", quiet: "no agent woken" },
   savedState: "Saved state",
   done: "Done",
@@ -358,6 +383,7 @@ var en = {
   refresh: "Refresh",
   pause: "Pause",
   resume: "Resume",
+  runNow: "Run now",
   remove: "Delete",
   openSession: "Open session",
   clearSearch: "Clear search",
@@ -393,6 +419,9 @@ var en = {
   sessionRequired: "Open a session first to view automations.",
   resumeTitle: "Resume automation",
   resumeMessage: "A missed one-time run fires once right away; repeating timers resume at their next slot; event watches continue from their saved position. Continue?",
+  runTitle: "Run now",
+  runMessage: (name) => `Run \u201C${name}\u201D once now?
+It counts as a normal run; the next run time stays put.`,
   deleteTitle: "Delete automation",
   deleteMessage: (name, session) => `Delete \u201C${name}\u201D?
 Created in: ${session}
@@ -704,6 +733,12 @@ function AutomationWindow(props) {
     if (row)
       invoke(() => props.remove(row));
   };
+  const runnable = (row) => !!row && !!props.runNow && canRunNow(row);
+  const runNow = () => {
+    const row = selected();
+    if (runnable(row))
+      invoke(() => props.runNow(row));
+  };
   const open = () => {
     const row = selected();
     if (row && targetSessionID(row))
@@ -759,6 +794,9 @@ function AutomationWindow(props) {
   }, {
     key: "p",
     run: toggle
+  }, {
+    key: "n",
+    run: runNow
   }, {
     key: "d",
     run: remove
@@ -931,6 +969,9 @@ function AutomationWindow(props) {
     }] : row?.status === "paused" ? [{
       key: "p",
       label: text().resume
+    }] : [], ...runnable(row) ? [{
+      key: "n",
+      label: text().runNow
     }] : [], ...row ? [{
       key: "d",
       label: text().remove
@@ -1046,11 +1087,12 @@ function AutomationWindow(props) {
               return kind ? `${ACTION_GLYPHS[kind]} ` : "";
             };
             const failed = () => row.status !== "done" && row.lastOutcome === "failed" ? ` ${text().failedTag}` : "";
-            const room = () => nameWidth() - columns(marker()) - columns(failed());
+            const running = () => row.running ? ` ${text().runningTag}` : "";
+            const room = () => nameWidth() - columns(marker()) - columns(failed()) - columns(running());
             const name = () => fit(title(row), room()).trimEnd();
             const pad = () => " ".repeat(Math.max(0, room() - columns(name())));
             return (() => {
-              var _el$14 = _$createElement("box"), _el$15 = _$createElement("text"), _el$16 = _$createElement("span"), _el$17 = _$createElement("span"), _el$18 = _$createElement("span"), _el$19 = _$createElement("span"), _el$20 = _$createElement("span"), _el$21 = _$createElement("span");
+              var _el$14 = _$createElement("box"), _el$15 = _$createElement("text"), _el$16 = _$createElement("span"), _el$17 = _$createElement("span"), _el$18 = _$createElement("span"), _el$19 = _$createElement("span"), _el$20 = _$createElement("span"), _el$21 = _$createElement("span"), _el$22 = _$createElement("span");
               _$insertNode(_el$14, _el$15);
               _$setProp(_el$14, "height", 1);
               _$setProp(_el$14, "flexShrink", 0);
@@ -1064,6 +1106,7 @@ function AutomationWindow(props) {
               _$insertNode(_el$15, _el$19);
               _$insertNode(_el$15, _el$20);
               _$insertNode(_el$15, _el$21);
+              _$insertNode(_el$15, _el$22);
               _$setProp(_el$15, "wrapMode", "none");
               _$setProp(_el$15, "selectable", false);
               _$insert(_el$16, () => `${STATUS_GLYPHS[row.status]} `);
@@ -1071,28 +1114,29 @@ function AutomationWindow(props) {
               _$insert(_el$15, (() => {
                 var _c$2 = _$memo(() => !!chosen());
                 return () => _c$2() ? (() => {
-                  var _el$22 = _$createElement("b");
-                  _$insert(_el$22, name);
-                  _$effect((_$p) => _$setProp(_el$22, "style", {
-                    fg: theme().accent
-                  }, _$p));
-                  return _el$22;
-                })() : (() => {
-                  var _el$23 = _$createElement("span");
+                  var _el$23 = _$createElement("b");
                   _$insert(_el$23, name);
                   _$effect((_$p) => _$setProp(_el$23, "style", {
-                    fg: row.status === "done" ? theme().muted : theme().text
+                    fg: theme().accent
                   }, _$p));
                   return _el$23;
+                })() : (() => {
+                  var _el$24 = _$createElement("span");
+                  _$insert(_el$24, name);
+                  _$effect((_$p) => _$setProp(_el$24, "style", {
+                    fg: row.status === "done" ? theme().muted : theme().text
+                  }, _$p));
+                  return _el$24;
                 })();
               })(), _el$18);
               _$insert(_el$18, failed);
-              _$insert(_el$19, pad);
-              _$insert(_el$20, (() => {
+              _$insert(_el$19, running);
+              _$insert(_el$20, pad);
+              _$insert(_el$21, (() => {
                 var _c$3 = _$memo(() => !!whenWidth());
                 return () => _c$3() ? `  ${fit(describeTrigger(row.trigger), whenWidth())}` : "";
               })());
-              _$insert(_el$21, () => `  ${fit(nextLabel(row, now(), language(), timeFormat()), nextWidth(), "right")}`);
+              _$insert(_el$22, () => `  ${fit(nextLabel(row, now(), language(), timeFormat()), nextWidth(), "right")}`);
               _$effect((_p$) => {
                 var _v$15 = `automation-row-${row.id}`, _v$16 = chosen() ? theme().raised : undefined, _v$17 = {
                   fg: statusColor(row.status)
@@ -1101,10 +1145,12 @@ function AutomationWindow(props) {
                 }, _v$19 = {
                   fg: theme().error
                 }, _v$20 = {
-                  fg: theme().muted
+                  fg: theme().info
                 }, _v$21 = {
                   fg: theme().muted
                 }, _v$22 = {
+                  fg: theme().muted
+                }, _v$23 = {
                   fg: row.status === "active" ? theme().text : faint()
                 };
                 _v$15 !== _p$.e && (_p$.e = _$setProp(_el$14, "id", _v$15, _p$.e));
@@ -1115,6 +1161,7 @@ function AutomationWindow(props) {
                 _v$20 !== _p$.n && (_p$.n = _$setProp(_el$19, "style", _v$20, _p$.n));
                 _v$21 !== _p$.s && (_p$.s = _$setProp(_el$20, "style", _v$21, _p$.s));
                 _v$22 !== _p$.h && (_p$.h = _$setProp(_el$21, "style", _v$22, _p$.h));
+                _v$23 !== _p$.r && (_p$.r = _$setProp(_el$22, "style", _v$23, _p$.r));
                 return _p$;
               }, {
                 e: undefined,
@@ -1124,7 +1171,8 @@ function AutomationWindow(props) {
                 i: undefined,
                 n: undefined,
                 s: undefined,
-                h: undefined
+                h: undefined,
+                r: undefined
               });
               return _el$14;
             })();
@@ -1151,64 +1199,64 @@ function AutomationWindow(props) {
   const Help = () => {
     const keyWidth = () => Math.max(...text().helpSections.flatMap((section) => section.items.map(([key]) => columns(key)))) + 2;
     return (() => {
-      var _el$24 = _$createElement("box"), _el$25 = _$createElement("text"), _el$26 = _$createElement("b");
-      _$insertNode(_el$24, _el$25);
-      _$setProp(_el$24, "id", "automation-help");
-      _$setProp(_el$24, "flexDirection", "column");
-      _$setProp(_el$24, "flexShrink", 0);
+      var _el$25 = _$createElement("box"), _el$26 = _$createElement("text"), _el$27 = _$createElement("b");
       _$insertNode(_el$25, _el$26);
+      _$setProp(_el$25, "id", "automation-help");
+      _$setProp(_el$25, "flexDirection", "column");
       _$setProp(_el$25, "flexShrink", 0);
-      _$insert(_el$26, () => text().helpTitle);
-      _$insert(_el$24, _$createComponent(For, {
+      _$insertNode(_el$26, _el$27);
+      _$setProp(_el$26, "flexShrink", 0);
+      _$insert(_el$27, () => text().helpTitle);
+      _$insert(_el$25, _$createComponent(For, {
         get each() {
           return text().helpSections;
         },
         children: (section) => [(() => {
-          var _el$27 = _$createElement("box");
-          _$setProp(_el$27, "height", 1);
-          _$setProp(_el$27, "flexShrink", 0);
-          return _el$27;
-        })(), (() => {
-          var _el$28 = _$createElement("text");
+          var _el$28 = _$createElement("box");
+          _$setProp(_el$28, "height", 1);
           _$setProp(_el$28, "flexShrink", 0);
-          _$insert(_el$28, () => section.title);
-          _$effect((_$p) => _$setProp(_el$28, "fg", theme().muted, _$p));
           return _el$28;
+        })(), (() => {
+          var _el$29 = _$createElement("text");
+          _$setProp(_el$29, "flexShrink", 0);
+          _$insert(_el$29, () => section.title);
+          _$effect((_$p) => _$setProp(_el$29, "fg", theme().muted, _$p));
+          return _el$29;
         })(), _$createComponent(For, {
           get each() {
             return section.items;
           },
           children: ([key, value]) => (() => {
-            var _el$29 = _$createElement("box"), _el$30 = _$createElement("text"), _el$31 = _$createElement("text");
-            _$insertNode(_el$29, _el$30);
-            _$insertNode(_el$29, _el$31);
-            _$setProp(_el$29, "flexDirection", "row");
-            _$setProp(_el$29, "flexShrink", 0);
-            _$setProp(_el$30, "wrapMode", "none");
+            var _el$30 = _$createElement("box"), _el$31 = _$createElement("text"), _el$32 = _$createElement("text");
+            _$insertNode(_el$30, _el$31);
+            _$insertNode(_el$30, _el$32);
+            _$setProp(_el$30, "flexDirection", "row");
             _$setProp(_el$30, "flexShrink", 0);
-            _$insert(_el$30, key);
-            _$setProp(_el$31, "wrapMode", "word");
-            _$setProp(_el$31, "flexGrow", 1);
-            _$setProp(_el$31, "flexShrink", 1);
-            _$setProp(_el$31, "minWidth", 0);
-            _$insert(_el$31, value);
+            _$setProp(_el$31, "wrapMode", "none");
+            _$setProp(_el$31, "flexShrink", 0);
+            _$insert(_el$31, key);
+            _$setProp(_el$32, "wrapMode", "word");
+            _$setProp(_el$32, "flexGrow", 1);
+            _$setProp(_el$32, "flexShrink", 1);
+            _$setProp(_el$32, "minWidth", 0);
+            _$insert(_el$32, value);
             _$effect((_p$) => {
-              var _v$23 = theme().accent, _v$24 = keyWidth(), _v$25 = theme().text;
-              _v$23 !== _p$.e && (_p$.e = _$setProp(_el$30, "fg", _v$23, _p$.e));
-              _v$24 !== _p$.t && (_p$.t = _$setProp(_el$30, "width", _v$24, _p$.t));
-              _v$25 !== _p$.a && (_p$.a = _$setProp(_el$31, "fg", _v$25, _p$.a));
+              var _v$24 = theme().accent, _v$25 = keyWidth(), _v$26 = theme().text;
+              _v$24 !== _p$.e && (_p$.e = _$setProp(_el$31, "fg", _v$24, _p$.e));
+              _v$25 !== _p$.t && (_p$.t = _$setProp(_el$31, "width", _v$25, _p$.t));
+              _v$26 !== _p$.a && (_p$.a = _$setProp(_el$32, "fg", _v$26, _p$.a));
               return _p$;
             }, {
               e: undefined,
               t: undefined,
               a: undefined
             });
-            return _el$29;
+            return _el$30;
           })()
         })]
       }), null);
-      _$effect((_$p) => _$setProp(_el$25, "fg", theme().text, _$p));
-      return _el$24;
+      _$effect((_$p) => _$setProp(_el$26, "fg", theme().text, _$p));
+      return _el$25;
     })();
   };
   const Detail = (detailProps) => {
@@ -1224,6 +1272,10 @@ function AutomationWindow(props) {
       const current = action();
       return current.type === "prompt" ? current.to.subagent : undefined;
     };
+    const model = () => {
+      const current = action();
+      return current.type === "prompt" ? current.to.model : undefined;
+    };
     const eventArgs = () => {
       const trigger = row().trigger;
       return trigger.type === "event" && trigger.args && Object.keys(trigger.args).length ? JSON.stringify(trigger.args) : undefined;
@@ -1237,45 +1289,58 @@ function AutomationWindow(props) {
       return value === undefined || value === null ? undefined : JSON.stringify(value, null, 2);
     };
     return (() => {
-      var _el$32 = _$createElement("box"), _el$33 = _$createElement("text"), _el$34 = _$createElement("b"), _el$35 = _$createElement("text"), _el$36 = _$createElement("span"), _el$37 = _$createElement("span"), _el$38 = _$createElement("box"), _el$39 = _$createElement("box"), _el$40 = _$createElement("text"), _el$41 = _$createElement("span"), _el$42 = _$createElement("span"), _el$43 = _$createElement("box"), _el$44 = _$createElement("text"), _el$45 = _$createElement("box"), _el$46 = _$createElement("text"), _el$47 = _$createElement("text"), _el$48 = _$createElement("text"), _el$49 = _$createElement("box"), _el$50 = _$createElement("box"), _el$51 = _$createElement("box"), _el$52 = _$createElement("text"), _el$53 = _$createElement("text");
-      _$insertNode(_el$32, _el$33);
-      _$insertNode(_el$32, _el$35);
-      _$insertNode(_el$32, _el$38);
-      _$insertNode(_el$32, _el$39);
-      _$insertNode(_el$32, _el$40);
-      _$insertNode(_el$32, _el$43);
-      _$insertNode(_el$32, _el$45);
-      _$insertNode(_el$32, _el$46);
-      _$insertNode(_el$32, _el$47);
-      _$insertNode(_el$32, _el$48);
-      _$insertNode(_el$32, _el$49);
-      _$insertNode(_el$32, _el$50);
-      _$insertNode(_el$32, _el$51);
-      _$insertNode(_el$32, _el$52);
-      _$insertNode(_el$32, _el$53);
-      _$setProp(_el$32, "flexDirection", "column");
-      _$setProp(_el$32, "flexShrink", 0);
+      var _el$33 = _$createElement("box"), _el$34 = _$createElement("text"), _el$35 = _$createElement("b"), _el$36 = _$createElement("text"), _el$37 = _$createElement("span"), _el$38 = _$createElement("span"), _el$40 = _$createElement("box"), _el$41 = _$createElement("box"), _el$42 = _$createElement("text"), _el$43 = _$createElement("span"), _el$44 = _$createElement("span"), _el$45 = _$createElement("box"), _el$46 = _$createElement("text"), _el$47 = _$createElement("box"), _el$48 = _$createElement("text"), _el$49 = _$createElement("text"), _el$50 = _$createElement("text"), _el$51 = _$createElement("box"), _el$52 = _$createElement("box"), _el$53 = _$createElement("box"), _el$54 = _$createElement("text"), _el$55 = _$createElement("text");
       _$insertNode(_el$33, _el$34);
-      _$setProp(_el$33, "wrapMode", "word");
+      _$insertNode(_el$33, _el$36);
+      _$insertNode(_el$33, _el$40);
+      _$insertNode(_el$33, _el$41);
+      _$insertNode(_el$33, _el$42);
+      _$insertNode(_el$33, _el$45);
+      _$insertNode(_el$33, _el$47);
+      _$insertNode(_el$33, _el$48);
+      _$insertNode(_el$33, _el$49);
+      _$insertNode(_el$33, _el$50);
+      _$insertNode(_el$33, _el$51);
+      _$insertNode(_el$33, _el$52);
+      _$insertNode(_el$33, _el$53);
+      _$insertNode(_el$33, _el$54);
+      _$insertNode(_el$33, _el$55);
+      _$setProp(_el$33, "flexDirection", "column");
       _$setProp(_el$33, "flexShrink", 0);
-      _$insert(_el$34, () => title(row()));
-      _$insertNode(_el$35, _el$36);
-      _$insertNode(_el$35, _el$37);
-      _$setProp(_el$35, "wrapMode", "none");
-      _$setProp(_el$35, "flexShrink", 0);
-      _$insert(_el$36, () => `${STATUS_GLYPHS[row().status]} ${text().statuses[row().status]}`);
-      _$insert(_el$37, () => `  \xB7  ${describeTrigger(row().trigger)}`);
-      _$setProp(_el$38, "height", 1);
-      _$setProp(_el$38, "flexShrink", 0);
-      _$insert(_el$32, _$createComponent(Field, {
+      _$insertNode(_el$34, _el$35);
+      _$setProp(_el$34, "wrapMode", "word");
+      _$setProp(_el$34, "flexShrink", 0);
+      _$insert(_el$35, () => title(row()));
+      _$insertNode(_el$36, _el$37);
+      _$insertNode(_el$36, _el$38);
+      _$setProp(_el$36, "wrapMode", "none");
+      _$setProp(_el$36, "flexShrink", 0);
+      _$insert(_el$37, () => `${STATUS_GLYPHS[row().status]} ${text().statuses[row().status]}`);
+      _$insert(_el$38, () => `  \xB7  ${describeTrigger(row().trigger)}`);
+      _$insert(_el$36, _$createComponent(Show, {
+        get when() {
+          return row().running;
+        },
+        get children() {
+          var _el$39 = _$createElement("span");
+          _$insert(_el$39, () => `  \xB7  ${text().runningTag}`);
+          _$effect((_$p) => _$setProp(_el$39, "style", {
+            fg: theme().info
+          }, _$p));
+          return _el$39;
+        }
+      }), null);
+      _$setProp(_el$40, "height", 1);
+      _$setProp(_el$40, "flexShrink", 0);
+      _$insert(_el$33, _$createComponent(Field, {
         get label() {
           return text().next;
         },
         get children() {
           return _$memo(() => !!(row().status === "active" && row().nextDueAt !== undefined))() ? text().nextTime(clockTime(row().nextDueAt, now(), language()), relativeTime(row().nextDueAt, now(), language())) : _$memo(() => row().status === "paused")() ? text().pausedNext : _$memo(() => row().status === "done")() ? text().noMoreRuns : _$memo(() => row().trigger.type === "event")() ? text().onEvent : "\u2014";
         }
-      }), _el$39);
-      _$insert(_el$32, _$createComponent(Show, {
+      }), _el$41);
+      _$insert(_el$33, _$createComponent(Show, {
         get when() {
           return eventArgs();
         },
@@ -1287,32 +1352,32 @@ function AutomationWindow(props) {
             return args();
           }
         })
-      }), _el$39);
-      _$insert(_el$32, _$createComponent(Field, {
+      }), _el$41);
+      _$insert(_el$33, _$createComponent(Field, {
         get label() {
           return text().timeZone;
         },
         get children() {
           return row().tz;
         }
-      }), _el$39);
-      _$insert(_el$32, _$createComponent(Field, {
+      }), _el$41);
+      _$insert(_el$33, _$createComponent(Field, {
         get label() {
           return text().ends;
         },
         get children() {
           return _$memo(() => row().expires !== undefined)() ? clockTime(row().expires, now(), language()) : text().unlimited;
         }
-      }), _el$39);
-      _$insert(_el$32, _$createComponent(Field, {
+      }), _el$41);
+      _$insert(_el$33, _$createComponent(Field, {
         get label() {
           return text().runs;
         },
         get children() {
           return text().runCount(row().runCount);
         }
-      }), _el$39);
-      _$insert(_el$32, _$createComponent(Field, {
+      }), _el$41);
+      _$insert(_el$33, _$createComponent(Field, {
         get label() {
           return text().last;
         },
@@ -1322,35 +1387,48 @@ function AutomationWindow(props) {
         get children() {
           return _$memo(() => row().lastRunAt !== undefined)() ? `${clockTime(row().lastRunAt, now(), language())}${row().lastOutcome ? ` \xB7 ${text().outcomes[row().lastOutcome]}` : ""}${wake()}` : _$memo(() => !!row().lastOutcome)() ? `${text().outcomes[row().lastOutcome]}${wake()}` : text().neverFired;
         }
-      }), _el$39);
-      _$setProp(_el$39, "height", 1);
-      _$setProp(_el$39, "flexShrink", 0);
-      _$insertNode(_el$40, _el$41);
-      _$insertNode(_el$40, _el$42);
-      _$setProp(_el$40, "flexShrink", 0);
-      _$insert(_el$41, () => `${text().action}  `);
-      _$insert(_el$42, () => text().actions[actionKind(action()) ?? "prompt"]);
-      _$insert(_el$40, _$createComponent(Show, {
+      }), _el$41);
+      _$setProp(_el$41, "height", 1);
+      _$setProp(_el$41, "flexShrink", 0);
+      _$insertNode(_el$42, _el$43);
+      _$insertNode(_el$42, _el$44);
+      _$setProp(_el$42, "flexShrink", 0);
+      _$insert(_el$43, () => `${text().action}  `);
+      _$insert(_el$44, () => text().actions[actionKind(action()) ?? "prompt"]);
+      _$insert(_el$42, _$createComponent(Show, {
         get when() {
           return subagent();
         },
         children: (agent) => (() => {
-          var _el$54 = _$createElement("span");
-          _$insert(_el$54, () => ` ${agent()}`);
-          _$effect((_$p) => _$setProp(_el$54, "style", {
+          var _el$56 = _$createElement("span");
+          _$insert(_el$56, () => ` ${agent()}`);
+          _$effect((_$p) => _$setProp(_el$56, "style", {
             fg: theme().text
           }, _$p));
-          return _el$54;
+          return _el$56;
         })()
       }), null);
-      _$insertNode(_el$43, _el$44);
-      _$setProp(_el$43, "flexShrink", 0);
-      _$setProp(_el$43, "border", ["left"]);
-      _$setProp(_el$43, "paddingLeft", 1);
-      _$setProp(_el$43, "marginTop", 0);
-      _$setProp(_el$44, "wrapMode", "word");
-      _$insert(_el$44, () => actionBody(action()).trim() || "\u2014");
-      _$insert(_el$32, _$createComponent(Show, {
+      _$insertNode(_el$45, _el$46);
+      _$setProp(_el$45, "flexShrink", 0);
+      _$setProp(_el$45, "border", ["left"]);
+      _$setProp(_el$45, "paddingLeft", 1);
+      _$setProp(_el$45, "marginTop", 0);
+      _$setProp(_el$46, "wrapMode", "word");
+      _$insert(_el$46, () => actionBody(action()).trim() || "\u2014");
+      _$insert(_el$33, _$createComponent(Show, {
+        get when() {
+          return model();
+        },
+        children: (value) => _$createComponent(Field, {
+          get label() {
+            return text().model;
+          },
+          get children() {
+            return value();
+          }
+        })
+      }), _el$47);
+      _$insert(_el$33, _$createComponent(Show, {
         get when() {
           return sendTo();
         },
@@ -1362,94 +1440,94 @@ function AutomationWindow(props) {
             return value();
           }
         })
-      }), _el$45);
-      _$insert(_el$32, _$createComponent(Show, {
+      }), _el$47);
+      _$insert(_el$33, _$createComponent(Show, {
         get when() {
           return row().lastOutput;
         },
         children: (value) => [(() => {
-          var _el$55 = _$createElement("box");
-          _$setProp(_el$55, "height", 1);
-          _$setProp(_el$55, "flexShrink", 0);
-          return _el$55;
-        })(), (() => {
-          var _el$56 = _$createElement("text");
-          _$setProp(_el$56, "flexShrink", 0);
-          _$insert(_el$56, () => text().lastOutput);
-          _$effect((_$p) => _$setProp(_el$56, "fg", theme().muted, _$p));
-          return _el$56;
-        })(), (() => {
-          var _el$57 = _$createElement("box"), _el$58 = _$createElement("text");
-          _$insertNode(_el$57, _el$58);
+          var _el$57 = _$createElement("box");
+          _$setProp(_el$57, "height", 1);
           _$setProp(_el$57, "flexShrink", 0);
-          _$setProp(_el$57, "border", ["left"]);
-          _$setProp(_el$57, "paddingLeft", 1);
-          _$setProp(_el$58, "wrapMode", "word");
-          _$insert(_el$58, () => output(value()));
+          return _el$57;
+        })(), (() => {
+          var _el$58 = _$createElement("text");
+          _$setProp(_el$58, "flexShrink", 0);
+          _$insert(_el$58, () => text().lastOutput);
+          _$effect((_$p) => _$setProp(_el$58, "fg", theme().muted, _$p));
+          return _el$58;
+        })(), (() => {
+          var _el$59 = _$createElement("box"), _el$60 = _$createElement("text");
+          _$insertNode(_el$59, _el$60);
+          _$setProp(_el$59, "flexShrink", 0);
+          _$setProp(_el$59, "border", ["left"]);
+          _$setProp(_el$59, "paddingLeft", 1);
+          _$setProp(_el$60, "wrapMode", "word");
+          _$insert(_el$60, () => output(value()));
           _$effect((_p$) => {
-            var _v$38 = row().lastOutcome === "failed" ? theme().error : theme().border, _v$39 = row().lastOutcome === "failed" ? theme().error : faint();
-            _v$38 !== _p$.e && (_p$.e = _$setProp(_el$57, "borderColor", _v$38, _p$.e));
-            _v$39 !== _p$.t && (_p$.t = _$setProp(_el$58, "fg", _v$39, _p$.t));
+            var _v$39 = row().lastOutcome === "failed" ? theme().error : theme().border, _v$40 = row().lastOutcome === "failed" ? theme().error : faint();
+            _v$39 !== _p$.e && (_p$.e = _$setProp(_el$59, "borderColor", _v$39, _p$.e));
+            _v$40 !== _p$.t && (_p$.t = _$setProp(_el$60, "fg", _v$40, _p$.t));
             return _p$;
           }, {
             e: undefined,
             t: undefined
           });
-          return _el$57;
+          return _el$59;
         })()]
-      }), _el$45);
-      _$insert(_el$32, _$createComponent(Show, {
+      }), _el$47);
+      _$insert(_el$33, _$createComponent(Show, {
         get when() {
           return state();
         },
         children: (value) => [(() => {
-          var _el$59 = _$createElement("box");
-          _$setProp(_el$59, "height", 1);
-          _$setProp(_el$59, "flexShrink", 0);
-          return _el$59;
-        })(), (() => {
-          var _el$60 = _$createElement("text");
-          _$setProp(_el$60, "flexShrink", 0);
-          _$insert(_el$60, () => text().savedState);
-          _$effect((_$p) => _$setProp(_el$60, "fg", theme().muted, _$p));
-          return _el$60;
-        })(), (() => {
-          var _el$61 = _$createElement("box"), _el$62 = _$createElement("text");
-          _$insertNode(_el$61, _el$62);
+          var _el$61 = _$createElement("box");
+          _$setProp(_el$61, "height", 1);
           _$setProp(_el$61, "flexShrink", 0);
-          _$setProp(_el$61, "border", ["left"]);
-          _$setProp(_el$61, "paddingLeft", 1);
-          _$setProp(_el$62, "wrapMode", "word");
-          _$insert(_el$62, () => output(value()));
+          return _el$61;
+        })(), (() => {
+          var _el$62 = _$createElement("text");
+          _$setProp(_el$62, "flexShrink", 0);
+          _$insert(_el$62, () => text().savedState);
+          _$effect((_$p) => _$setProp(_el$62, "fg", theme().muted, _$p));
+          return _el$62;
+        })(), (() => {
+          var _el$63 = _$createElement("box"), _el$64 = _$createElement("text");
+          _$insertNode(_el$63, _el$64);
+          _$setProp(_el$63, "flexShrink", 0);
+          _$setProp(_el$63, "border", ["left"]);
+          _$setProp(_el$63, "paddingLeft", 1);
+          _$setProp(_el$64, "wrapMode", "word");
+          _$insert(_el$64, () => output(value()));
           _$effect((_p$) => {
-            var _v$40 = theme().border, _v$41 = faint();
-            _v$40 !== _p$.e && (_p$.e = _$setProp(_el$61, "borderColor", _v$40, _p$.e));
-            _v$41 !== _p$.t && (_p$.t = _$setProp(_el$62, "fg", _v$41, _p$.t));
+            var _v$41 = theme().border, _v$42 = faint();
+            _v$41 !== _p$.e && (_p$.e = _$setProp(_el$63, "borderColor", _v$41, _p$.e));
+            _v$42 !== _p$.t && (_p$.t = _$setProp(_el$64, "fg", _v$42, _p$.t));
             return _p$;
           }, {
             e: undefined,
             t: undefined
           });
-          return _el$61;
+          return _el$63;
         })()]
-      }), _el$45);
-      _$setProp(_el$45, "height", 1);
-      _$setProp(_el$45, "flexShrink", 0);
-      _$setProp(_el$46, "flexShrink", 0);
-      _$insert(_el$46, () => text().session);
-      _$setProp(_el$47, "wrapMode", "word");
+      }), _el$47);
+      _$setProp(_el$47, "height", 1);
       _$setProp(_el$47, "flexShrink", 0);
-      _$insert(_el$47, () => sessionName(row().session) || text().unknownSession);
-      _$setProp(_el$48, "wrapMode", "word");
       _$setProp(_el$48, "flexShrink", 0);
-      _$insert(_el$48, () => row().directory);
-      _$setProp(_el$49, "height", 1);
+      _$insert(_el$48, () => text().session);
+      _$setProp(_el$49, "wrapMode", "word");
       _$setProp(_el$49, "flexShrink", 0);
-      _$setProp(_el$50, "flexDirection", "row");
-      _$setProp(_el$50, "gap", 1);
+      _$insert(_el$49, () => sessionName(row().session) || text().unknownSession);
+      _$setProp(_el$50, "wrapMode", "word");
       _$setProp(_el$50, "flexShrink", 0);
-      _$setProp(_el$50, "flexWrap", "wrap");
-      _$insert(_el$50, _$createComponent(Show, {
+      _$insert(_el$50, () => row().directory);
+      _$setProp(_el$51, "height", 1);
+      _$setProp(_el$51, "flexShrink", 0);
+      _$setProp(_el$52, "flexDirection", "row");
+      _$setProp(_el$52, "gap", 1);
+      _$setProp(_el$52, "flexShrink", 0);
+      _$setProp(_el$52, "flexWrap", "wrap");
+      _$insert(_el$52, _$createComponent(Show, {
         get when() {
           return row().status !== "done";
         },
@@ -1466,7 +1544,24 @@ function AutomationWindow(props) {
           });
         }
       }), null);
-      _$insert(_el$50, _$createComponent(Button, {
+      _$insert(_el$52, _$createComponent(Show, {
+        get when() {
+          return runnable(row());
+        },
+        get children() {
+          return _$createComponent(Button, {
+            hotkey: "n",
+            get label() {
+              return text().runNow;
+            },
+            get color() {
+              return theme().success;
+            },
+            run: runNow
+          });
+        }
+      }), null);
+      _$insert(_el$52, _$createComponent(Button, {
         hotkey: "d",
         get label() {
           return text().remove;
@@ -1476,7 +1571,7 @@ function AutomationWindow(props) {
         },
         run: remove
       }), null);
-      _$insert(_el$50, _$createComponent(Show, {
+      _$insert(_el$52, _$createComponent(Show, {
         get when() {
           return targetSessionID(row());
         },
@@ -1493,36 +1588,36 @@ function AutomationWindow(props) {
           });
         }
       }), null);
-      _$setProp(_el$51, "height", 1);
-      _$setProp(_el$51, "flexShrink", 0);
-      _$setProp(_el$52, "wrapMode", "word");
-      _$setProp(_el$52, "flexShrink", 0);
-      _$insert(_el$52, () => `${text().automationID}: ${row().id}`);
-      _$setProp(_el$53, "wrapMode", "word");
+      _$setProp(_el$53, "height", 1);
       _$setProp(_el$53, "flexShrink", 0);
-      _$insert(_el$53, () => `${text().sessionID}: ${row().sessionID || "\u2014"}`);
+      _$setProp(_el$54, "wrapMode", "word");
+      _$setProp(_el$54, "flexShrink", 0);
+      _$insert(_el$54, () => `${text().automationID}: ${row().id}`);
+      _$setProp(_el$55, "wrapMode", "word");
+      _$setProp(_el$55, "flexShrink", 0);
+      _$insert(_el$55, () => `${text().sessionID}: ${row().sessionID || "\u2014"}`);
       _$effect((_p$) => {
-        var _v$26 = theme().text, _v$27 = {
+        var _v$27 = theme().text, _v$28 = {
           fg: statusColor(row().status)
-        }, _v$28 = {
-          fg: faint()
         }, _v$29 = {
-          fg: theme().muted
+          fg: faint()
         }, _v$30 = {
+          fg: theme().muted
+        }, _v$31 = {
           fg: actionColor(action())
-        }, _v$31 = actionColor(action()), _v$32 = theme().text, _v$33 = theme().muted, _v$34 = theme().text, _v$35 = faint(), _v$36 = faint(), _v$37 = faint();
-        _v$26 !== _p$.e && (_p$.e = _$setProp(_el$33, "fg", _v$26, _p$.e));
-        _v$27 !== _p$.t && (_p$.t = _$setProp(_el$36, "style", _v$27, _p$.t));
-        _v$28 !== _p$.a && (_p$.a = _$setProp(_el$37, "style", _v$28, _p$.a));
-        _v$29 !== _p$.o && (_p$.o = _$setProp(_el$41, "style", _v$29, _p$.o));
-        _v$30 !== _p$.i && (_p$.i = _$setProp(_el$42, "style", _v$30, _p$.i));
-        _v$31 !== _p$.n && (_p$.n = _$setProp(_el$43, "borderColor", _v$31, _p$.n));
-        _v$32 !== _p$.s && (_p$.s = _$setProp(_el$44, "fg", _v$32, _p$.s));
-        _v$33 !== _p$.h && (_p$.h = _$setProp(_el$46, "fg", _v$33, _p$.h));
-        _v$34 !== _p$.r && (_p$.r = _$setProp(_el$47, "fg", _v$34, _p$.r));
-        _v$35 !== _p$.d && (_p$.d = _$setProp(_el$48, "fg", _v$35, _p$.d));
-        _v$36 !== _p$.l && (_p$.l = _$setProp(_el$52, "fg", _v$36, _p$.l));
-        _v$37 !== _p$.u && (_p$.u = _$setProp(_el$53, "fg", _v$37, _p$.u));
+        }, _v$32 = actionColor(action()), _v$33 = theme().text, _v$34 = theme().muted, _v$35 = theme().text, _v$36 = faint(), _v$37 = faint(), _v$38 = faint();
+        _v$27 !== _p$.e && (_p$.e = _$setProp(_el$34, "fg", _v$27, _p$.e));
+        _v$28 !== _p$.t && (_p$.t = _$setProp(_el$37, "style", _v$28, _p$.t));
+        _v$29 !== _p$.a && (_p$.a = _$setProp(_el$38, "style", _v$29, _p$.a));
+        _v$30 !== _p$.o && (_p$.o = _$setProp(_el$43, "style", _v$30, _p$.o));
+        _v$31 !== _p$.i && (_p$.i = _$setProp(_el$44, "style", _v$31, _p$.i));
+        _v$32 !== _p$.n && (_p$.n = _$setProp(_el$45, "borderColor", _v$32, _p$.n));
+        _v$33 !== _p$.s && (_p$.s = _$setProp(_el$46, "fg", _v$33, _p$.s));
+        _v$34 !== _p$.h && (_p$.h = _$setProp(_el$48, "fg", _v$34, _p$.h));
+        _v$35 !== _p$.r && (_p$.r = _$setProp(_el$49, "fg", _v$35, _p$.r));
+        _v$36 !== _p$.d && (_p$.d = _$setProp(_el$50, "fg", _v$36, _p$.d));
+        _v$37 !== _p$.l && (_p$.l = _$setProp(_el$54, "fg", _v$37, _p$.l));
+        _v$38 !== _p$.u && (_p$.u = _$setProp(_el$55, "fg", _v$38, _p$.u));
         return _p$;
       }, {
         e: undefined,
@@ -1538,32 +1633,32 @@ function AutomationWindow(props) {
         l: undefined,
         u: undefined
       });
-      return _el$32;
+      return _el$33;
     })();
   };
   return (() => {
-    var _el$63 = _$createElement("box"), _el$64 = _$createElement("box"), _el$65 = _$createElement("text"), _el$66 = _$createElement("b"), _el$67 = _$createElement("box"), _el$69 = _$createElement("text"), _el$76 = _$createElement("box"), _el$77 = _$createElement("scrollbox"), _el$78 = _$createElement("box");
-    _$insertNode(_el$63, _el$64);
-    _$insertNode(_el$63, _el$76);
-    _$insertNode(_el$63, _el$78);
+    var _el$65 = _$createElement("box"), _el$66 = _$createElement("box"), _el$67 = _$createElement("text"), _el$68 = _$createElement("b"), _el$69 = _$createElement("box"), _el$71 = _$createElement("text"), _el$78 = _$createElement("box"), _el$79 = _$createElement("scrollbox"), _el$80 = _$createElement("box");
+    _$insertNode(_el$65, _el$66);
+    _$insertNode(_el$65, _el$78);
+    _$insertNode(_el$65, _el$80);
     _$use((box) => {
       root = box;
       box.on("focused", () => setHasKeyboard(true));
       box.on("blurred", () => setHasKeyboard(false));
       props.onRoot?.(box);
-    }, _el$63);
-    _$setProp(_el$63, "id", "native-automation-window");
-    _$setProp(_el$63, "focusable", true);
-    _$setProp(_el$63, "flexDirection", "column");
-    _$setProp(_el$63, "flexShrink", 0);
-    _$setProp(_el$63, "width", "100%");
-    _$setProp(_el$63, "overflow", "hidden");
-    _$setProp(_el$63, "border", true);
-    _$setProp(_el$63, "borderStyle", "rounded");
-    _$setProp(_el$63, "paddingLeft", 1);
-    _$setProp(_el$63, "paddingRight", 1);
-    _$setProp(_el$63, "onKeyDown", onKey);
-    _$setProp(_el$63, "onSizeChange", function() {
+    }, _el$65);
+    _$setProp(_el$65, "id", "native-automation-window");
+    _$setProp(_el$65, "focusable", true);
+    _$setProp(_el$65, "flexDirection", "column");
+    _$setProp(_el$65, "flexShrink", 0);
+    _$setProp(_el$65, "width", "100%");
+    _$setProp(_el$65, "overflow", "hidden");
+    _$setProp(_el$65, "border", true);
+    _$setProp(_el$65, "borderStyle", "rounded");
+    _$setProp(_el$65, "paddingLeft", 1);
+    _$setProp(_el$65, "paddingRight", 1);
+    _$setProp(_el$65, "onKeyDown", onKey);
+    _$setProp(_el$65, "onSizeChange", function() {
       const measured = this.width - 4;
       if (measured > 0 && measured !== width())
         queueMicrotask(() => {
@@ -1571,23 +1666,23 @@ function AutomationWindow(props) {
             setWidth(measured);
         });
     });
-    _$setProp(_el$63, "onMouseDown", () => {
+    _$setProp(_el$65, "onMouseDown", () => {
       if (!searching())
         root?.focus();
     });
-    _$insertNode(_el$64, _el$65);
-    _$insertNode(_el$64, _el$67);
-    _$insertNode(_el$64, _el$69);
-    _$setProp(_el$64, "flexDirection", "row");
-    _$setProp(_el$64, "flexShrink", 0);
-    _$setProp(_el$64, "height", 1);
-    _$setProp(_el$64, "gap", 1);
-    _$insertNode(_el$65, _el$66);
-    _$setProp(_el$65, "wrapMode", "none");
-    _$setProp(_el$65, "flexShrink", 0);
-    _$setProp(_el$65, "marginRight", 1);
-    _$insert(_el$66, () => text().title);
-    _$insert(_el$64, _$createComponent(For, {
+    _$insertNode(_el$66, _el$67);
+    _$insertNode(_el$66, _el$69);
+    _$insertNode(_el$66, _el$71);
+    _$setProp(_el$66, "flexDirection", "row");
+    _$setProp(_el$66, "flexShrink", 0);
+    _$setProp(_el$66, "height", 1);
+    _$setProp(_el$66, "gap", 1);
+    _$insertNode(_el$67, _el$68);
+    _$setProp(_el$67, "wrapMode", "none");
+    _$setProp(_el$67, "flexShrink", 0);
+    _$setProp(_el$67, "marginRight", 1);
+    _$insert(_el$68, () => text().title);
+    _$insert(_el$66, _$createComponent(For, {
       each: SCOPES,
       children: (item) => _$createComponent(Tab, {
         get label() {
@@ -1598,37 +1693,37 @@ function AutomationWindow(props) {
         },
         run: () => setScope(item)
       })
-    }), _el$67);
-    _$setProp(_el$67, "flexGrow", 1);
-    _$insert(_el$64, _$createComponent(Show, {
+    }), _el$69);
+    _$setProp(_el$69, "flexGrow", 1);
+    _$insert(_el$66, _$createComponent(Show, {
       get when() {
         return busy();
       },
       get children() {
-        var _el$68 = _$createElement("text");
-        _$setProp(_el$68, "flexShrink", 0);
-        _$insert(_el$68, (() => {
+        var _el$70 = _$createElement("text");
+        _$setProp(_el$70, "flexShrink", 0);
+        _$insert(_el$70, (() => {
           var _c$4 = _$memo(() => !!props.loading());
           return () => _c$4() ? text().refreshing : text().processing;
         })());
-        _$effect((_$p) => _$setProp(_el$68, "fg", theme().muted, _$p));
-        return _el$68;
+        _$effect((_$p) => _$setProp(_el$70, "fg", theme().muted, _$p));
+        return _el$70;
       }
-    }), _el$69);
-    _$insertNode(_el$69, _$createTextNode(`esc`));
-    _$setProp(_el$69, "flexShrink", 0);
-    _$setProp(_el$69, "selectable", false);
-    _$setProp(_el$69, "onMouseUp", close);
-    _$insert(_el$63, _$createComponent(Show, {
+    }), _el$71);
+    _$insertNode(_el$71, _$createTextNode(`esc`));
+    _$setProp(_el$71, "flexShrink", 0);
+    _$setProp(_el$71, "selectable", false);
+    _$setProp(_el$71, "onMouseUp", close);
+    _$insert(_el$65, _$createComponent(Show, {
       get when() {
         return !wide();
       },
       get children() {
-        var _el$71 = _$createElement("box");
-        _$setProp(_el$71, "flexDirection", "row");
-        _$setProp(_el$71, "flexShrink", 0);
-        _$setProp(_el$71, "height", 1);
-        _$insert(_el$71, _$createComponent(For, {
+        var _el$73 = _$createElement("box");
+        _$setProp(_el$73, "flexDirection", "row");
+        _$setProp(_el$73, "flexShrink", 0);
+        _$setProp(_el$73, "height", 1);
+        _$insert(_el$73, _$createComponent(For, {
           each: FILTERS,
           children: (item) => _$createComponent(Tab, {
             get label() {
@@ -1640,43 +1735,43 @@ function AutomationWindow(props) {
             run: () => pickFilter(item)
           })
         }));
-        return _el$71;
+        return _el$73;
       }
-    }), _el$76);
-    _$insert(_el$63, _$createComponent(Show, {
+    }), _el$78);
+    _$insert(_el$65, _$createComponent(Show, {
       get when() {
         return searching() || query();
       },
       get children() {
-        var _el$72 = _$createElement("box"), _el$73 = _$createElement("text");
-        _$insertNode(_el$72, _el$73);
-        _$setProp(_el$72, "id", "automation-search-box");
-        _$setProp(_el$72, "flexDirection", "row");
-        _$setProp(_el$72, "height", 1);
-        _$setProp(_el$72, "flexShrink", 0);
-        _$setProp(_el$72, "marginTop", 1);
-        _$setProp(_el$72, "onMouseUp", () => setSearching(true));
-        _$insertNode(_el$73, _$createTextNode(`/ `));
-        _$setProp(_el$73, "flexShrink", 0);
-        _$insert(_el$72, _$createComponent(Show, {
+        var _el$74 = _$createElement("box"), _el$75 = _$createElement("text");
+        _$insertNode(_el$74, _el$75);
+        _$setProp(_el$74, "id", "automation-search-box");
+        _$setProp(_el$74, "flexDirection", "row");
+        _$setProp(_el$74, "height", 1);
+        _$setProp(_el$74, "flexShrink", 0);
+        _$setProp(_el$74, "marginTop", 1);
+        _$setProp(_el$74, "onMouseUp", () => setSearching(true));
+        _$insertNode(_el$75, _$createTextNode(`/ `));
+        _$setProp(_el$75, "flexShrink", 0);
+        _$insert(_el$74, _$createComponent(Show, {
           get when() {
             return searching();
           },
           get fallback() {
             return (() => {
-              var _el$79 = _$createElement("text");
-              _$setProp(_el$79, "wrapMode", "none");
-              _$insert(_el$79, query);
-              _$effect((_$p) => _$setProp(_el$79, "fg", theme().text, _$p));
-              return _el$79;
+              var _el$81 = _$createElement("text");
+              _$setProp(_el$81, "wrapMode", "none");
+              _$insert(_el$81, query);
+              _$effect((_$p) => _$setProp(_el$81, "fg", theme().text, _$p));
+              return _el$81;
             })();
           },
           get children() {
-            var _el$75 = _$createElement("input");
-            _$setProp(_el$75, "id", "automation-search");
-            _$setProp(_el$75, "flexGrow", 1);
-            _$setProp(_el$75, "onInput", setQuery);
-            _$setProp(_el$75, "onKeyDown", (key) => {
+            var _el$77 = _$createElement("input");
+            _$setProp(_el$77, "id", "automation-search");
+            _$setProp(_el$77, "flexGrow", 1);
+            _$setProp(_el$77, "onInput", setQuery);
+            _$setProp(_el$77, "onKeyDown", (key) => {
               if (["escape", "return", "enter", "tab"].includes(key.name)) {
                 key.preventDefault();
                 key.stopPropagation();
@@ -1684,12 +1779,12 @@ function AutomationWindow(props) {
               }
             });
             _$effect((_p$) => {
-              var _v$42 = query(), _v$43 = searching(), _v$44 = text().searchPlaceholder, _v$45 = theme().text, _v$46 = theme().raised;
-              _v$42 !== _p$.e && (_p$.e = _$setProp(_el$75, "value", _v$42, _p$.e));
-              _v$43 !== _p$.t && (_p$.t = _$setProp(_el$75, "focused", _v$43, _p$.t));
-              _v$44 !== _p$.a && (_p$.a = _$setProp(_el$75, "placeholder", _v$44, _p$.a));
-              _v$45 !== _p$.o && (_p$.o = _$setProp(_el$75, "textColor", _v$45, _p$.o));
-              _v$46 !== _p$.i && (_p$.i = _$setProp(_el$75, "backgroundColor", _v$46, _p$.i));
+              var _v$43 = query(), _v$44 = searching(), _v$45 = text().searchPlaceholder, _v$46 = theme().text, _v$47 = theme().raised;
+              _v$43 !== _p$.e && (_p$.e = _$setProp(_el$77, "value", _v$43, _p$.e));
+              _v$44 !== _p$.t && (_p$.t = _$setProp(_el$77, "focused", _v$44, _p$.t));
+              _v$45 !== _p$.a && (_p$.a = _$setProp(_el$77, "placeholder", _v$45, _p$.a));
+              _v$46 !== _p$.o && (_p$.o = _$setProp(_el$77, "textColor", _v$46, _p$.o));
+              _v$47 !== _p$.i && (_p$.i = _$setProp(_el$77, "backgroundColor", _v$47, _p$.i));
               return _p$;
             }, {
               e: undefined,
@@ -1698,54 +1793,54 @@ function AutomationWindow(props) {
               o: undefined,
               i: undefined
             });
-            return _el$75;
+            return _el$77;
           }
         }), null);
-        _$effect((_$p) => _$setProp(_el$73, "fg", theme().accent, _$p));
-        return _el$72;
+        _$effect((_$p) => _$setProp(_el$75, "fg", theme().accent, _$p));
+        return _el$74;
       }
-    }), _el$76);
-    _$insert(_el$63, _$createComponent(Show, {
+    }), _el$78);
+    _$insert(_el$65, _$createComponent(Show, {
       get when() {
         return notice();
       },
       children: (item) => (() => {
-        var _el$80 = _$createElement("text");
-        _$setProp(_el$80, "flexShrink", 0);
-        _$setProp(_el$80, "height", 1);
-        _$setProp(_el$80, "marginTop", 1);
-        _$setProp(_el$80, "wrapMode", "none");
-        _$setProp(_el$80, "selectable", false);
-        _$insert(_el$80, () => fit(item().text, width()));
-        _$effect((_$p) => _$setProp(_el$80, "fg", item().color, _$p));
-        return _el$80;
+        var _el$82 = _$createElement("text");
+        _$setProp(_el$82, "flexShrink", 0);
+        _$setProp(_el$82, "height", 1);
+        _$setProp(_el$82, "marginTop", 1);
+        _$setProp(_el$82, "wrapMode", "none");
+        _$setProp(_el$82, "selectable", false);
+        _$insert(_el$82, () => fit(item().text, width()));
+        _$effect((_$p) => _$setProp(_el$82, "fg", item().color, _$p));
+        return _el$82;
       })()
-    }), _el$76);
-    _$insertNode(_el$76, _el$77);
-    _$setProp(_el$76, "flexGrow", 1);
-    _$setProp(_el$76, "flexBasis", 0);
-    _$setProp(_el$76, "minHeight", 0);
-    _$setProp(_el$76, "marginTop", 1);
-    _$setProp(_el$76, "overflow", "hidden");
-    _$insert(_el$76, _$createComponent(Show, {
+    }), _el$78);
+    _$insertNode(_el$78, _el$79);
+    _$setProp(_el$78, "flexGrow", 1);
+    _$setProp(_el$78, "flexBasis", 0);
+    _$setProp(_el$78, "minHeight", 0);
+    _$setProp(_el$78, "marginTop", 1);
+    _$setProp(_el$78, "overflow", "hidden");
+    _$insert(_el$78, _$createComponent(Show, {
       get when() {
         return wide();
       },
       get children() {
         return _$createComponent(Rail, {});
       }
-    }), _el$77);
-    _$insert(_el$76, _$createComponent(List, {}), _el$77);
+    }), _el$79);
+    _$insert(_el$78, _$createComponent(List, {}), _el$79);
     var _ref$2 = detail;
-    typeof _ref$2 === "function" ? _$use(_ref$2, _el$77) : detail = _el$77;
-    _$setProp(_el$77, "id", "automation-detail");
-    _$setProp(_el$77, "flexGrow", 1);
-    _$setProp(_el$77, "flexBasis", 0);
-    _$setProp(_el$77, "minWidth", 0);
-    _$setProp(_el$77, "minHeight", 0);
-    _$setProp(_el$77, "scrollX", false);
-    _$setProp(_el$77, "paddingRight", 1);
-    _$insert(_el$77, _$createComponent(Show, {
+    typeof _ref$2 === "function" ? _$use(_ref$2, _el$79) : detail = _el$79;
+    _$setProp(_el$79, "id", "automation-detail");
+    _$setProp(_el$79, "flexGrow", 1);
+    _$setProp(_el$79, "flexBasis", 0);
+    _$setProp(_el$79, "minWidth", 0);
+    _$setProp(_el$79, "minHeight", 0);
+    _$setProp(_el$79, "scrollX", false);
+    _$setProp(_el$79, "paddingRight", 1);
+    _$insert(_el$79, _$createComponent(Show, {
       get when() {
         return !helping();
       },
@@ -1759,14 +1854,14 @@ function AutomationWindow(props) {
           },
           get fallback() {
             return (() => {
-              var _el$81 = _$createElement("text");
-              _$setProp(_el$81, "wrapMode", "word");
-              _$insert(_el$81, (() => {
+              var _el$83 = _$createElement("text");
+              _$setProp(_el$83, "wrapMode", "word");
+              _$insert(_el$83, (() => {
                 var _c$5 = _$memo(() => !!visible().length);
                 return () => _c$5() ? text().selectTask : "";
               })());
-              _$effect((_$p) => _$setProp(_el$81, "fg", faint(), _$p));
-              return _el$81;
+              _$effect((_$p) => _$setProp(_el$83, "fg", faint(), _$p));
+              return _el$83;
             })();
           },
           children: (row) => _$createComponent(Detail, {
@@ -1777,53 +1872,53 @@ function AutomationWindow(props) {
         });
       }
     }));
-    _$setProp(_el$78, "id", "automation-footer");
-    _$setProp(_el$78, "flexDirection", "column");
-    _$setProp(_el$78, "flexShrink", 0);
-    _$setProp(_el$78, "marginTop", 1);
-    _$insert(_el$78, _$createComponent(For, {
+    _$setProp(_el$80, "id", "automation-footer");
+    _$setProp(_el$80, "flexDirection", "column");
+    _$setProp(_el$80, "flexShrink", 0);
+    _$setProp(_el$80, "marginTop", 1);
+    _$insert(_el$80, _$createComponent(For, {
       get each() {
         return keyHintLines(hints(), width());
       },
       children: (line) => (() => {
-        var _el$82 = _$createElement("text");
-        _$setProp(_el$82, "wrapMode", "none");
-        _$setProp(_el$82, "selectable", false);
-        _$insert(_el$82, () => line.flatMap((hint, index) => [...index ? [(() => {
-          var _el$83 = _$createElement("span");
-          _$insertNode(_el$83, _$createTextNode(`  `));
-          _$effect((_$p) => _$setProp(_el$83, "style", {
-            fg: theme().muted
-          }, _$p));
-          return _el$83;
-        })()] : [], (() => {
-          var _el$85 = _$createElement("b");
-          _$insert(_el$85, () => hint.key);
+        var _el$84 = _$createElement("text");
+        _$setProp(_el$84, "wrapMode", "none");
+        _$setProp(_el$84, "selectable", false);
+        _$insert(_el$84, () => line.flatMap((hint, index) => [...index ? [(() => {
+          var _el$85 = _$createElement("span");
+          _$insertNode(_el$85, _$createTextNode(`  `));
           _$effect((_$p) => _$setProp(_el$85, "style", {
-            fg: theme().text
+            fg: theme().muted
           }, _$p));
           return _el$85;
+        })()] : [], (() => {
+          var _el$87 = _$createElement("b");
+          _$insert(_el$87, () => hint.key);
+          _$effect((_$p) => _$setProp(_el$87, "style", {
+            fg: theme().text
+          }, _$p));
+          return _el$87;
         })(), (() => {
-          var _el$86 = _$createElement("span");
-          _$insert(_el$86, () => ` ${hint.label}`);
-          _$effect((_$p) => _$setProp(_el$86, "style", {
+          var _el$88 = _$createElement("span");
+          _$insert(_el$88, () => ` ${hint.label}`);
+          _$effect((_$p) => _$setProp(_el$88, "style", {
             fg: theme().muted
           }, _$p));
-          return _el$86;
+          return _el$88;
         })()]));
-        return _el$82;
+        return _el$84;
       })()
     }));
     _$effect((_p$) => {
-      var _v$47 = props.height ? props.height() ?? 20 : "100%", _v$48 = hasKeyboard() ? theme().accent : theme().border, _v$49 = theme().text, _v$50 = theme().muted, _v$51 = wide() ? "row" : "column", _v$52 = wide() ? ["left"] : ["top"], _v$53 = theme().border, _v$54 = wide() ? 2 : 0;
-      _v$47 !== _p$.e && (_p$.e = _$setProp(_el$63, "height", _v$47, _p$.e));
-      _v$48 !== _p$.t && (_p$.t = _$setProp(_el$63, "borderColor", _v$48, _p$.t));
-      _v$49 !== _p$.a && (_p$.a = _$setProp(_el$65, "fg", _v$49, _p$.a));
-      _v$50 !== _p$.o && (_p$.o = _$setProp(_el$69, "fg", _v$50, _p$.o));
-      _v$51 !== _p$.i && (_p$.i = _$setProp(_el$76, "flexDirection", _v$51, _p$.i));
-      _v$52 !== _p$.n && (_p$.n = _$setProp(_el$77, "border", _v$52, _p$.n));
-      _v$53 !== _p$.s && (_p$.s = _$setProp(_el$77, "borderColor", _v$53, _p$.s));
-      _v$54 !== _p$.h && (_p$.h = _$setProp(_el$77, "paddingLeft", _v$54, _p$.h));
+      var _v$48 = props.height ? props.height() ?? 20 : "100%", _v$49 = hasKeyboard() ? theme().accent : theme().border, _v$50 = theme().text, _v$51 = theme().muted, _v$52 = wide() ? "row" : "column", _v$53 = wide() ? ["left"] : ["top"], _v$54 = theme().border, _v$55 = wide() ? 2 : 0;
+      _v$48 !== _p$.e && (_p$.e = _$setProp(_el$65, "height", _v$48, _p$.e));
+      _v$49 !== _p$.t && (_p$.t = _$setProp(_el$65, "borderColor", _v$49, _p$.t));
+      _v$50 !== _p$.a && (_p$.a = _$setProp(_el$67, "fg", _v$50, _p$.a));
+      _v$51 !== _p$.o && (_p$.o = _$setProp(_el$71, "fg", _v$51, _p$.o));
+      _v$52 !== _p$.i && (_p$.i = _$setProp(_el$78, "flexDirection", _v$52, _p$.i));
+      _v$53 !== _p$.n && (_p$.n = _$setProp(_el$79, "border", _v$53, _p$.n));
+      _v$54 !== _p$.s && (_p$.s = _$setProp(_el$79, "borderColor", _v$54, _p$.s));
+      _v$55 !== _p$.h && (_p$.h = _$setProp(_el$79, "paddingLeft", _v$55, _p$.h));
       return _p$;
     }, {
       e: undefined,
@@ -1835,12 +1930,13 @@ function AutomationWindow(props) {
       s: undefined,
       h: undefined
     });
-    return _el$63;
+    return _el$65;
   })();
 }
 
 // src/native/tui.tsx
 var id = "opencode-scheduler";
+var RUNNING_REFRESH_MS = 2000;
 var tui_default = Plugin.define({
   id,
   setup(context) {
@@ -2014,6 +2110,15 @@ var tui_default = Plugin.define({
         }, seconds * 1000);
         onCleanup2(() => clearInterval(interval));
       });
+      createEffect2(() => {
+        if (!rows().some((row) => row.running))
+          return;
+        const interval = setInterval(() => {
+          if (!refreshing)
+            refresh(true);
+        }, RUNNING_REFRESH_MS);
+        onCleanup2(() => clearInterval(interval));
+      });
       const measure = () => {
         if (!box || box.isDestroyed)
           return;
@@ -2074,6 +2179,16 @@ var tui_default = Plugin.define({
           });
           if (confirmed && !disposed) {
             await api.resume(row.id);
+            await refresh();
+          }
+        },
+        runNow: async (row) => {
+          const confirmed = await context.ui.dialog.confirm({
+            title: text().runTitle,
+            message: text().runMessage(row.name || row.id)
+          });
+          if (confirmed && !disposed) {
+            await api.run(row.id);
             await refresh();
           }
         },

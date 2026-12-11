@@ -17,7 +17,7 @@ describe("native UI language", () => {
       expect(markers!.items.map(([key]) => key)).toEqual(expect.arrayContaining(["●", "‖", "✓", "↳", "λ", "$"]))
       const body = actions!.items.map(([, value]) => value).join(" ")
       expect(body).toContain(language === "zh" ? "原会话收不到消息" : "the original session gets no message")
-      expect(body).toContain(language === "zh" ? "连续失败 3 次" : "3 failures in a row")
+      expect(body).toContain(language === "zh" ? "下次照常运行" : "the next one runs on schedule")
       expect(body).toContain(language === "zh" ? "退出码" : "exit code")
     }
   })

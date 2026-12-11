@@ -4,7 +4,7 @@
 
 A TUI plugin for viewing and managing OpenCode's **native Automations** from inside a session: see when each automation runs, what it does and how its last run went, and pause, resume or delete it.
 
-Requires OpenCode **2.4.0** or later (verified on 2.4.0 / 2.4.1). OpenCode owns timing, storage and execution; this plugin only reads and manages. It installs no system timers, spawns no processes and registers no competing scheduler tools.
+Requires OpenCode **2.4.6** or later (verified on 2.5.1). OpenCode owns timing, storage and execution; this plugin only reads and manages. It installs no system timers, spawns no processes and registers no competing scheduler tools.
 
 ![Automations window](https://raw.githubusercontent.com/ookam147/opencode-scheduler-tui/main/docs/screenshots/window-en.png)
 
@@ -46,6 +46,7 @@ Automations are on by default. To turn them off for a directory, set `"automatio
 | `λ` | Code Mode script: wakes an agent only when needed |
 | `$` | Shell command: no AI call |
 | red `failed` | The last run failed |
+| `running` | A shell command or script is running now (refreshes every 2 seconds until it ends) |
 
 The same explanations are one keypress away (`h`):
 
@@ -71,7 +72,7 @@ The same explanations are one keypress away (`h`):
 | Code Mode `λ` | when needed | Runs a script without calling AI. It can read data (e.g. with `fetch`); returning `send` wakes an agent, `done` ends the automation, and `state` is kept for the next run |
 | Shell `$` | no | Runs one fixed command and records its exit code and output |
 
-Neither prompts nor subagents have a model setting of their own: a prompt uses the target session's current model, a subagent uses its own configured model.
+A prompt uses the target session's current model. A subagent automation may name a `model` (`providerID/modelID[#variant]`, OpenCode 2.4.6+); without one, the subagent uses its own configured model.
 
 ## Details
 
@@ -81,6 +82,7 @@ Neither prompts nor subagents have a model setting of their own: a prompt uses t
 | Runs | Total run count |
 | Last | When it last ran and how. For Code Mode, whether that run woke an agent |
 | Action | Its kind and content; a subagent reads “Subagent name” |
+| Model | The model a subagent automation asks for, when set |
 | Sends to | Shown only when a prompt goes to a session other than the one that created it |
 | Last output | A shell's exit code and output, a script's logs, or why it paused |
 | Saved state | Data a Code Mode script keeps for its next run |
@@ -98,6 +100,7 @@ OpenCode keeps only the **last** run's result, not a per-run history, so “Runs
 | `/` | Search names, prompts, commands, scripts, sessions, directories and last output |
 | `r` | Refresh now |
 | `p` | Pause / resume |
+| `n` | Run now (asks first; active timers only — not paused, done or event watches; the next run time stays put) |
 | `d` | Delete (asks first; deletes the automation only, not its session or messages) |
 | `o` | Open the session the prompt goes to; for subagent, code and shell automations, the creating session |
 | `c` | Settings |
@@ -126,8 +129,8 @@ Language, refresh, sort and time display apply at once; the default scope and st
 
 - Each refresh is one request for every automation; “Current” and “All sessions” are filtered locally.
 - Session titles come from OpenCode's own session cache, never an extra request; an uncached session (for example, a deleted one) shows its ID. Deleting a session does not delete its automations.
-- While open, the list refreshes silently at the configured interval without overlapping requests; pause, delete and `r` refresh at once; closing the window cancels requests and timers.
-- No “run now”, in-place editing or per-run history: the native API offers none.
+- While open, the list refreshes silently at the configured interval without overlapping requests, and every 2 seconds while a run is in progress; pause, run now, delete and `r` refresh at once; closing the window cancels requests and timers.
+- No in-place editing or per-run history: the native API offers none.
 
 ## From source
 
@@ -136,7 +139,7 @@ npm install
 npm run build
 ```
 
-Building and testing need Bun 1.3.14+. `@opencode/plugin` and OpenTUI are optional peers provided by OpenCode (`@opencode/plugin >=2.4.0 <3`, OpenTUI `>=0.9.4`). Add the checkout's **directory** to `plugins`, keeping existing entries:
+Building and testing need Bun 1.3.14+. `@opencode/plugin` and OpenTUI are optional peers provided by OpenCode (`@opencode/plugin >=2.4.6 <3`, OpenTUI `>=0.9.4`). Add the checkout's **directory** to `plugins`, keeping existing entries:
 
 ```json
 {

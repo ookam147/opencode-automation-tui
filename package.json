@@ -53,12 +53,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ookam147/opencode-scheduler-tui.git"
+    "url": "git+https://github.com/ookam147/opencode-automation-tui.git"
   },
   "bugs": {
-    "url": "https://github.com/ookam147/opencode-scheduler-tui/issues"
+    "url": "https://github.com/ookam147/opencode-automation-tui/issues"
   },
-  "homepage": "https://github.com/ookam147/opencode-scheduler-tui#readme",
+  "homepage": "https://github.com/ookam147/opencode-automation-tui#readme",
   "devDependencies": {
     "@opencode/client": "2.5.1",
     "@opencode/plugin": "2.5.1",

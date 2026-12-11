@@ -6,7 +6,7 @@ A TUI plugin for viewing and managing OpenCode's **native Automations** from ins
 
 Requires OpenCode **2.4.6** or later (verified on 2.5.1). OpenCode owns timing, storage and execution; this plugin only reads and manages. It installs no system timers, spawns no processes and registers no competing scheduler tools.
 
-![Automations window](https://raw.githubusercontent.com/ookam147/opencode-scheduler-tui/main/docs/screenshots/window-en.png)
+![Automations window](https://raw.githubusercontent.com/ookam147/opencode-automation-tui/main/docs/screenshots/window-en.png)
 
 ## Install
 
@@ -50,7 +50,7 @@ Automations are on by default. To turn them off for a directory, set `"automatio
 
 The same explanations are one keypress away (`h`):
 
-![Help](https://raw.githubusercontent.com/ookam147/opencode-scheduler-tui/main/docs/screenshots/help-en.png)
+![Help](https://raw.githubusercontent.com/ookam147/opencode-automation-tui/main/docs/screenshots/help-en.png)
 
 ## Triggers and actions
 
@@ -143,7 +143,7 @@ Building and testing need Bun 1.3.14+. `@opencode/plugin` and OpenTUI are option
 
 ```json
 {
-  "plugins": ["/absolute/path/to/opencode-scheduler-tui"]
+  "plugins": ["/absolute/path/to/opencode-automation-tui"]
 }
 ```
 

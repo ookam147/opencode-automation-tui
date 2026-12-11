@@ -6,7 +6,7 @@
 
 需要 OpenCode **2.4.6** 及以上（已核对 2.5.1）。调度、存储与执行都由 OpenCode 自己负责；本插件只读取和管理，不安装系统定时器，不另起进程，也不注册重复的调度工具。
 
-![任务窗口](https://raw.githubusercontent.com/ookam147/opencode-scheduler-tui/main/docs/screenshots/window-zh.png)
+![任务窗口](https://raw.githubusercontent.com/ookam147/opencode-automation-tui/main/docs/screenshots/window-zh.png)
 
 ## 安装
 
@@ -50,7 +50,7 @@ Automation 默认开启。某个目录不想用时，在该目录配置里写 `"
 
 这些说明在窗口里按 `h` 也能看到：
 
-![帮助](https://raw.githubusercontent.com/ookam147/opencode-scheduler-tui/main/docs/screenshots/help-zh.png)
+![帮助](https://raw.githubusercontent.com/ookam147/opencode-automation-tui/main/docs/screenshots/help-zh.png)
 
 ## 四种触发与四种动作
 
@@ -143,7 +143,7 @@ npm run build
 
 ```json
 {
-  "plugins": ["/absolute/path/to/opencode-scheduler-tui"]
+  "plugins": ["/absolute/path/to/opencode-automation-tui"]
 }
 ```
 

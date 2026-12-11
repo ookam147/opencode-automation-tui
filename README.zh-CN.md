@@ -1,6 +1,6 @@
 # OpenCode Automations 任务中心
 
-[English](./README.md) · [npm](https://www.npmjs.com/package/@ookam147/opencode-scheduler-tui) · [更新日志](./CHANGELOG.md)
+[English](./README.md) · [npm](https://www.npmjs.com/package/@ookam147/opencode-automation-tui) · [更新日志](./CHANGELOG.md)
 
 在 OpenCode 会话里查看和管理**原生 Automation（自动化任务）**的 TUI 插件：一眼看清每个任务何时运行、做什么、上次结果如何，并可暂停、恢复、删除。
 
@@ -11,7 +11,7 @@
 ## 安装
 
 ```sh
-opencode plugin add @ookam147/opencode-scheduler-tui
+opencode plugin add @ookam147/opencode-automation-tui
 ```
 
 命令会从 npm 安装插件，并写入全局 `~/.config/opencode/opencode.json` 的 `plugins`。重启 OpenCode 即可使用。
@@ -20,7 +20,7 @@ opencode plugin add @ookam147/opencode-scheduler-tui
 
 ```json
 {
-  "plugins": ["@ookam147/opencode-scheduler-tui"]
+  "plugins": ["@ookam147/opencode-automation-tui"]
 }
 ```
 

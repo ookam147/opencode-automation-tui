@@ -1,6 +1,6 @@
 # OpenCode Automations Center
 
-[简体中文](./README.zh-CN.md) · [npm](https://www.npmjs.com/package/@ookam147/opencode-scheduler-tui) · [Changelog](./CHANGELOG.md)
+[简体中文](./README.zh-CN.md) · [npm](https://www.npmjs.com/package/@ookam147/opencode-automation-tui) · [Changelog](./CHANGELOG.md)
 
 A TUI plugin for viewing and managing OpenCode's **native Automations** from inside a session: see when each automation runs, what it does and how its last run went, and pause, resume or delete it.
 
@@ -11,7 +11,7 @@ Requires OpenCode **2.4.6** or later (verified on 2.5.1). OpenCode owns timing, 
 ## Install
 
 ```sh
-opencode plugin add @ookam147/opencode-scheduler-tui
+opencode plugin add @ookam147/opencode-automation-tui
 ```
 
 This installs the plugin from npm and adds it to `plugins` in the global `~/.config/opencode/opencode.json`. Restart OpenCode to load it.
@@ -20,7 +20,7 @@ Or add it by hand:
 
 ```json
 {
-  "plugins": ["@ookam147/opencode-scheduler-tui"]
+  "plugins": ["@ookam147/opencode-automation-tui"]
 }
 ```
 

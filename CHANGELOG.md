@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.1.1] - 2026-12-11
+
+### 变更
+
+- **npm 包改名**：`@ookam147/opencode-scheduler-tui` → `@ookam147/opencode-automation-tui`，GitHub 仓库同步改名为 `ookam147/opencode-automation-tui`。功能与 3.1.0 相同。
+- 插件 ID 仍为 `opencode-scheduler`，已保存的设置不受影响。
+- 旧包的用户：`opencode plugin remove @ookam147/opencode-scheduler-tui`，再 `opencode plugin add @ookam147/opencode-automation-tui`。
+
+---
+
 ## [3.1.0] - 2026-12-11
 
 跟进 OpenCode 2.4.5 – 2.5.1 的 Automation 更新，需要 OpenCode 2.4.6 及以上（已核对 2.5.1）。

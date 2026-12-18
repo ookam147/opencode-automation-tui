@@ -641,10 +641,10 @@ function nextLabel(row, now = Date.now(), language = "zh", format = "relative") 
 
 // src/native/edit.ts
 var TRIGGER_TYPES = ["at", "every", "cron"];
-var SHORT = 32;
+var SHORT = 24;
 var short = (value) => {
   const line = value.replace(/\s+/g, " ").trim();
-  return line.length > SHORT ? `${line.slice(0, SHORT - 1)}\u2026` : line;
+  return columns(line) > SHORT ? fit(line, SHORT).trimEnd() : line;
 };
 var instant = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 var triggerValue = (trigger) => trigger.type === "at" ? trigger.at : trigger.type === "every" ? trigger.every : trigger.cron;

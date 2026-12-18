@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { editAutomation, type EditHost } from "./edit"
+import { columns } from "./format"
 import type { Automation, AutomationChanges } from "./model"
 
 const base: Automation = {
@@ -136,6 +137,15 @@ describe("editing in place", () => {
     await editAutomation(h.fake, base)
     expect(h.handed).toEqual([["ses_owner", "更新自动化任务 aut_1（「Build check」）：把命令改成 make test"]])
     expect(h.opened).toEqual(["ses_owner"])
+  })
+  test("keeps a long Chinese value short enough to stay on its field's line", async () => {
+    const long: Automation = { ...base, action: { type: "prompt", prompt: "提醒用户：下午三点了，该洗衣服了！请用中文提醒用户现在是洗衣服的时间。", to: { session: "ses_owner" } } }
+    const h = host([undefined], { row: long })
+    await editAutomation(h.fake, long)
+    const options = h.asked[0]!.options!
+    expect(columns(options.find((item) => item.value === "prompt")!.footer!)).toBeLessThanOrEqual(24)
+    expect(options.find((item) => item.value === "prompt")!.footer).toBe("提醒用户：下午三点了，…")
+    expect(options.at(-1)!.value).toBe("agent")
   })
   test("offers no hand-off without a session command or an owning session", async () => {
     const noCommand = host([undefined], { agent: false })

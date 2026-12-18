@@ -1,4 +1,4 @@
-import { clockTime } from "./format"
+import { clockTime, columns, fit } from "./format"
 import { words, type Language } from "./i18n"
 import { editableFields, needsApproval, wantsApproval, type Automation, type AutomationChanges, type EditField,
   type TimerTrigger } from "./model"
@@ -21,11 +21,15 @@ export type EditHost = {
 }
 
 const TRIGGER_TYPES = ["at", "every", "cron"] as const
-const SHORT = 32
+/**
+ * Terminal columns for a value beside a field. The host never shrinks it and wraps it when long, which hides the field's
+ * name and pushes the last choice out of the list, so a value stays well inside a narrow dialog's row.
+ */
+const SHORT = 24
 
 const short = (value: string) => {
   const line = value.replace(/\s+/g, " ").trim()
-  return line.length > SHORT ? `${line.slice(0, SHORT - 1)}…` : line
+  return columns(line) > SHORT ? fit(line, SHORT).trimEnd() : line
 }
 /** An instant with its offset, which OpenCode reads the same in any time zone. */
 const instant = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z")

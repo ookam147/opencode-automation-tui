@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.2.0] - 2026-12-18
 
 跟进 OpenCode 2.6.0 – 2.6.3 的 Automation 变化（已核对 2.6.3），仍兼容 OpenCode 2.4.6 及以上。
 

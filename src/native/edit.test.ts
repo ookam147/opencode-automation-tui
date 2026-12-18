@@ -80,7 +80,8 @@ describe("editing in place", () => {
     const code: Automation = { ...base, action: { type: "code", code: "return", args: { limit: 5 } } }
     const c = host(["code", "if (runs > 2) return { done: true }", "args", '{"limit":10}', "args", "", undefined], { row: code })
     await editAutomation(c.fake, code)
-    expect(c.asked.find((item) => item.title === "脚本参数")?.value).toBe('{\n  "limit": 5\n}')
+    // On one line: the host's prompt shows a single line, so indented JSON would hide all but its first.
+    expect(c.asked.find((item) => item.title === "脚本参数")?.value).toBe('{"limit":5}')
     expect(c.updates).toEqual([
       { action: { type: "code", code: "if (runs > 2) return { done: true }", args: { limit: 5 } } },
       { action: { type: "code", code: "if (runs > 2) return { done: true }", args: { limit: 10 } } },
@@ -117,7 +118,7 @@ describe("editing in place", () => {
     const refusal = Object.assign(new Error("Permission bash needs approval, and nobody is present to give it"), { name: "ForbiddenError" })
     const h = host(["trigger", "every", "2 hours", "Asia/Shanghai", true], { fail: [refusal] })
     await editAutomation(h.fake, shell)
-    expect(h.asked[0]!.options!.find((item) => item.value === "trigger")?.description).toBe("需要审批，可能要交给 Agent")
+    expect(h.asked[0]!.options!.find((item) => item.value === "trigger")?.description).toBe("可能需审批")
     expect(h.asked.at(-1)).toMatchObject({ kind: "confirm", title: "需要在会话中审批" })
     expect(h.handed).toEqual([["ses_owner", '更新自动化任务 aut_1（「Build check」）：{"trigger":{"type":"every","every":"2 hours"}}']])
     expect(h.opened).toEqual(["ses_owner"])

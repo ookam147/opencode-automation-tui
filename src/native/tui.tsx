@@ -44,6 +44,13 @@ export default Plugin.define({
       // The command leaves the message box focused; take the keyboard once it has settled.
       setTimeout(() => windowBox?.focus(), 50)
     }
+    /**
+     * Gives the keyboard back to the window after dialogs. The host returns focus 1ms after its last dialog closes, to
+     * what had it when the first opened; dialogs opened one after another leave that the message box, so go after it.
+     */
+    function refocusAfterDialogs() {
+      setTimeout(() => { if (open() && windowBox && !windowBox.isDestroyed) windowBox.focus() }, 50)
+    }
     function hide() {
       setOpen(false)
       windowBox = undefined
@@ -103,7 +110,7 @@ export default Plugin.define({
         })
         if (value !== undefined && value !== current[key]) await update((draft) => { (draft as Record<string, unknown>)[key] = value })
       }
-      if (open() && windowBox && !windowBox.isDestroyed) windowBox.focus()
+      refocusAfterDialogs()
     }
 
     function Panel(props: { sessionID: string }) {
@@ -234,8 +241,7 @@ export default Plugin.define({
             changed: () => disposed ? undefined : refresh(true),
             openSession: (owner) => { if (owner !== sessionID) context.ui.router.navigate({ type: "session", sessionID: owner }) },
           }, row)
-          // The dialogs had the keyboard; give it back to the window.
-          if (!disposed && box && !box.isDestroyed) box.focus()
+          if (!disposed) refocusAfterDialogs()
         } : undefined}
         openSession={(row) => {
           // The window stays open and follows into the conversation the automation prompts.

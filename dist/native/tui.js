@@ -321,8 +321,8 @@ var zh = {
   },
   argsHint: "JSON\uFF0C\u6BCF\u6B21\u8FD0\u884C\u4F5C\u4E3A input.args \u4F20\u5165\uFF1B\u7559\u7A7A\u8868\u793A\u4E0D\u4F20",
   editAgent: "\u4EA4\u7ED9 Agent \u4FEE\u6539\u2026",
-  editAgentHint: "\u8FD9\u91CC\u6539\u4E0D\u4E86\u7684\uFF0C\u5982\u5B50\u4EE3\u7406\u76EE\u6807\u3001\u4E8B\u4EF6\u76D1\u542C\u3001\u6539\u6210\u53E6\u4E00\u79CD\u52A8\u4F5C",
-  approvalHint: "\u9700\u8981\u5BA1\u6279\uFF0C\u53EF\u80FD\u8981\u4EA4\u7ED9 Agent",
+  editAgentHint: "\u5982\u4E8B\u4EF6\u76D1\u542C\u3001\u5B50\u4EE3\u7406\u76EE\u6807",
+  approvalHint: "\u53EF\u80FD\u9700\u5BA1\u6279",
   triggerTypes: { at: "\u5355\u6B21", every: "\u95F4\u9694", cron: "Cron" },
   triggerHints: {
     at: "\u65F6\u95F4\u70B9\uFF0C\u5982 2027-01-02T09:00\uFF08\u6309\u65F6\u533A\u89E3\u8BFB\uFF09\u6216 in 10 minutes",
@@ -508,8 +508,8 @@ It counts as a normal run; the next run time stays put.`,
   },
   argsHint: "JSON passed to every run as input.args; empty passes none",
   editAgent: "Ask the agent\u2026",
-  editAgentHint: "What cannot change here, such as a subagent, an event watch or another kind of action",
-  approvalHint: "Needs approval; may need the agent",
+  editAgentHint: "Such as an event watch or a subagent",
+  approvalHint: "May need approval",
   triggerTypes: { at: "Once", every: "Interval", cron: "Cron" },
   triggerHints: {
     at: "A time such as 2027-01-02T09:00 (in the time zone) or in 10 minutes",
@@ -755,7 +755,7 @@ async function ask(host, row, field) {
 }
 async function json(host, title, description, value) {
   const text = words(host.language());
-  const before = JSON.stringify(value ?? null, null, 2);
+  const before = JSON.stringify(value ?? null);
   const answer = await host.prompt({ title, description, value: before });
   if (answer === undefined || answer.trim() === before)
     return;
@@ -2346,6 +2346,12 @@ var tui_default = Plugin.define({
       setOpen(true);
       setTimeout(() => windowBox?.focus(), 50);
     }
+    function refocusAfterDialogs() {
+      setTimeout(() => {
+        if (open() && windowBox && !windowBox.isDestroyed)
+          windowBox.focus();
+      }, 50);
+    }
     function hide() {
       setOpen(false);
       windowBox = undefined;
@@ -2436,8 +2442,7 @@ var tui_default = Plugin.define({
             draft[key] = value;
           });
       }
-      if (open() && windowBox && !windowBox.isDestroyed)
-        windowBox.focus();
+      refocusAfterDialogs();
     }
     function Panel(props) {
       const sessionID = props.sessionID;
@@ -2631,8 +2636,8 @@ var tui_default = Plugin.define({
                   });
               }
             }, row);
-            if (!disposed && box && !box.isDestroyed)
-              box.focus();
+            if (!disposed)
+              refocusAfterDialogs();
           } : undefined;
         },
         openSession: (row) => {

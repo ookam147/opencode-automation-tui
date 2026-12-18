@@ -236,6 +236,29 @@ describe("V2 native TUI host integration", () => {
       expect(h.reads.length).toBeGreaterThan(reads)
     } finally { app.renderer.destroy(); if (typeof cleanup === "function") await cleanup() }
   })
+  test("takes the keyboard back after the host returns focus from back-to-back edit dialogs", async () => {
+    const h = host({ type: "session", sessionID: "ses_test" })
+    const automation = h.context.client.experimental.automation as Record<string, unknown>
+    automation.update = async () => ({ id: "aut_test", sessionID: "ses_test", name: "x", action: { type: "prompt", prompt: "p", to: { session: "ses_test" } },
+      trigger: { type: "at", at: "in 5 minutes" }, tz: "Asia/Shanghai", directory: "/work", status: "active", runCount: 0 })
+    const cleanup = await plugin.setup(h.context)
+    const app = await testRender(() => h.state.slot!.render({ sessionID: "ses_test" }) as never, { width: 120, height: 30 })
+    try {
+      await h.layers[0]!.commands![0]!.run()
+      await settle(app)
+      await new Promise((resolve) => setTimeout(resolve, 60))
+      const window = app.renderer.currentFocusedRenderable
+      expect(window?.id).toBe("native-automation-window")
+      // Like OpenTUI's dialog stack: 1ms after the last dialog closes it focuses what it remembered, here not the window.
+      const dialog = h.context.ui.dialog as unknown as Record<string, unknown>
+      dialog.select = async () => { setTimeout(() => window!.blur(), 1); return h.answers.shift() }
+      dialog.prompt = async () => { setTimeout(() => window!.blur(), 1); return "x" }
+      h.answers.push("name", undefined)
+      await h.layers.at(-1)!.commands!.find((item) => item.bind === "e")!.run()
+      await new Promise((resolve) => setTimeout(resolve, 80))
+      expect(app.renderer.currentFocusedRenderable?.id).toBe("native-automation-window")
+    } finally { app.renderer.destroy(); if (typeof cleanup === "function") await cleanup() }
+  })
   test("follows a running automation every 2 seconds, then less often once it has run for minutes", async () => {
     const h = host({ type: "session", sessionID: "ses_test" })
     const list = h.context.client.experimental.automation.list

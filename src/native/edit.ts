@@ -125,7 +125,7 @@ async function ask(host: EditHost, row: Automation, field: EditField): Promise<A
 /** Asks for a JSON value where empty means null. Undefined when cancelled, unchanged or not JSON. */
 async function json(host: EditHost, title: string, description: string, value: unknown): Promise<{ value: unknown } | undefined> {
   const text = words(host.language())
-  const before = JSON.stringify(value ?? null, null, 2)
+  const before = JSON.stringify(value ?? null)
   const answer = await host.prompt({ title, description, value: before })
   if (answer === undefined || answer.trim() === before) return undefined
   if (!answer.trim()) return value === undefined || value === null ? undefined : { value: null }

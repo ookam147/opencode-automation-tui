@@ -79,8 +79,8 @@ const zh = {
     expires: "截止时间", timeout: "超时", state: "保存的状态" },
   argsHint: "JSON，每次运行作为 input.args 传入；留空表示不传",
   editAgent: "交给 Agent 修改…",
-  editAgentHint: "这里改不了的，如子代理目标、事件监听、改成另一种动作",
-  approvalHint: "需要审批，可能要交给 Agent",
+  editAgentHint: "如事件监听、子代理目标",
+  approvalHint: "可能需审批",
   triggerTypes: { at: "单次", every: "间隔", cron: "Cron" },
   triggerHints: {
     at: "时间点，如 2027-01-02T09:00（按时区解读）或 in 10 minutes",
@@ -188,8 +188,8 @@ const en: typeof zh = {
     expires: "Expires", timeout: "Timeout", state: "Saved state" },
   argsHint: "JSON passed to every run as input.args; empty passes none",
   editAgent: "Ask the agent…",
-  editAgentHint: "What cannot change here, such as a subagent, an event watch or another kind of action",
-  approvalHint: "Needs approval; may need the agent",
+  editAgentHint: "Such as an event watch or a subagent",
+  approvalHint: "May need approval",
   triggerTypes: { at: "Once", every: "Interval", cron: "Cron" },
   triggerHints: {
     at: "A time such as 2027-01-02T09:00 (in the time zone) or in 10 minutes",

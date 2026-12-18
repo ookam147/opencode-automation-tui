@@ -18,12 +18,12 @@ const zh = {
       ["λ", "Code Mode 脚本：运行脚本，按需唤醒 AI"],
       ["$", "Shell 命令：运行命令，不调用 AI"],
       ["失败", "上次运行失败"],
-      ["执行中", "Shell 命令或脚本正在运行"],
+      ["执行中", "这次运行还没结束（定时运行，或立即运行的 Shell 命令和脚本）"],
     ] },
     { title: "四种动作", items: [
       ["提示词", "触发时把提示词发进目标会话，会话里的 AI 接着处理，回复出现在那个会话里。"],
       ["子代理", "每次触发新开一个子会话，交给指定的子代理处理。结果只留在子会话里，原会话收不到消息，原来的 AI 也不会被叫醒；要看结果，需从会话列表打开那个子会话。"],
-      ["Code Mode", "运行一段脚本，不调用 AI。脚本可以查数据（例如用 fetch 请求接口），返回 send 时才唤醒 AI，返回 done 时结束任务，返回 state 留给下次运行。单次限时 30 秒；运行失败会记录下来，下次照常运行。"],
+      ["Code Mode", "运行一段脚本，不调用 AI。脚本可以查数据（例如用 fetch 请求接口），返回 send 时才唤醒 AI，返回 done 时结束任务，返回 state 留给下次运行。默认不限时，可为 Code Mode 和 Shell 任务设置超时（OpenCode 2.6+）；运行失败会记录下来，下次照常运行。"],
       ["Shell", "在任务目录里运行一条固定命令，不调用 AI，记录退出码和输出。"],
     ] },
     { title: "详情里的字段", items: [
@@ -35,6 +35,7 @@ const zh = {
     ] },
     { title: "立即运行", items: [
       ["n", "马上运行一次运行中的定时任务，计入运行次数，下次时间不变。已暂停、已结束的任务和事件监听不能立即运行。"],
+      ["", "运行在后台进行，窗口里的其他操作照常可用；运行出错时会弹出提示。"],
     ] },
   ] as { title: string; items: [string, string][] }[],
   automationID: "任务 ID", sessionID: "会话 ID",
@@ -64,6 +65,7 @@ const zh = {
   sessionRequired: "请先打开一个会话，再查看自动化任务。",
   resumeTitle: "恢复自动化任务", resumeMessage: "错过的一次性任务会立即补跑一次；重复任务从下一个时间槽恢复；事件监听从保存的位置继续。是否继续？",
   runTitle: "立即运行", runMessage: (name: string) => `现在运行一次「${name}」吗？\n计入运行次数，下次运行时间不变。`,
+  runFailedTitle: "立即运行失败",
   deleteTitle: "删除自动化任务", deleteMessage: (name: string, session: string) => `确定删除「${name}」吗？\n创建会话：${session}\n此操作无法撤销。`,
   confirmDelete: "确认删除", cancel: "取消", commandTitle: "自动化任务",
   settings: "设置", settingsTitle: "Automations 设置", settingsCommand: "自动化任务设置",
@@ -92,12 +94,12 @@ const en: typeof zh = {
       ["λ", "Code Mode script: wakes an agent only when needed"],
       ["$", "Shell command: no AI call"],
       ["failed", "The last run failed"],
-      ["running", "A shell command or script is running now"],
+      ["running", "This run has not finished yet (a scheduled run, or a shell command or script run now)"],
     ] },
     { title: "Actions", items: [
       ["Prompt", "Sends the prompt into the target session; the agent there handles it and replies in that session."],
       ["Subagent", "Each run opens a new child session and hands the prompt to the named subagent. The result stays in that child session: the original session gets no message and its agent is not woken. Open the child session from the session list to see it."],
-      ["Code Mode", "Runs a script without calling AI. The script can read data (for example with fetch); returning send wakes an agent, done ends the automation, and state is kept for the next run. Each run is capped at 30 seconds; a failed run is recorded and the next one runs on schedule."],
+      ["Code Mode", "Runs a script without calling AI. The script can read data (for example with fetch); returning send wakes an agent, done ends the automation, and state is kept for the next run. Runs have no time limit unless the Code Mode or shell automation sets a timeout (OpenCode 2.6+); a failed run is recorded and the next one runs on schedule."],
       ["Shell", "Runs one fixed command in the automation's directory without calling AI, and records its exit code and output."],
     ] },
     { title: "Detail fields", items: [
@@ -109,6 +111,7 @@ const en: typeof zh = {
     ] },
     { title: "Run now", items: [
       ["n", "Runs an active timer once right away. It counts as a normal run and the next run time stays put. Paused or done automations and event watches cannot run now."],
+      ["", "It runs in the background, so the rest of the window stays usable; an error shows as a notice."],
     ] },
   ],
   automationID: "Automation ID", sessionID: "Session ID",
@@ -138,6 +141,7 @@ const en: typeof zh = {
   sessionRequired: "Open a session first to view automations.",
   resumeTitle: "Resume automation", resumeMessage: "A missed one-time run fires once right away; repeating timers resume at their next slot; event watches continue from their saved position. Continue?",
   runTitle: "Run now", runMessage: (name) => `Run “${name}” once now?\nIt counts as a normal run; the next run time stays put.`,
+  runFailedTitle: "Run now failed",
   deleteTitle: "Delete automation", deleteMessage: (name, session) => `Delete “${name}”?\nCreated in: ${session}\nThis cannot be undone.`,
   confirmDelete: "Delete", cancel: "Cancel", commandTitle: "Show or hide automations",
   settings: "Settings", settingsTitle: "Automations settings", settingsCommand: "Automations settings",

@@ -108,6 +108,13 @@ export default Plugin.define({
       const [loading, setLoading] = createSignal(false)
       const [error, setError] = createSignal<string>()
       const [room, setRoom] = createSignal<number>()
+      const [launching, setLaunching] = createSignal<ReadonlySet<string>>(new Set())
+      const launched = (id: string, inFlight: boolean) => setLaunching((current) => {
+        const next = new Set(current)
+        if (inFlight) next.add(id)
+        else next.delete(id)
+        return next
+      })
       let active: AbortController | undefined
       let disposed = false
       let serial = 0
@@ -142,9 +149,9 @@ export default Plugin.define({
         onCleanup(() => clearInterval(interval))
       })
 
-      // Follow a shell or code run closely until it finishes, whatever the refresh setting.
+      // Follow a run closely until it finishes, whatever the refresh setting.
       createEffect(() => {
-        if (!rows().some((row) => row.running)) return
+        if (!rows().some((row) => row.running) && !launching().size) return
         const interval = setInterval(() => { if (!refreshing) void refresh(true) }, RUNNING_REFRESH_MS)
         onCleanup(() => clearInterval(interval))
       })
@@ -181,9 +188,21 @@ export default Plugin.define({
           const confirmed = await context.ui.dialog.confirm({ title: text().resumeTitle, message: text().resumeMessage })
           if (confirmed && !disposed) { await api.resume(row.id); await refresh() }
         }}
+        launching={launching}
         runNow={async (row) => {
           const confirmed = await context.ui.dialog.confirm({ title: text().runTitle, message: text().runMessage(row.name || row.id) })
-          if (confirmed && !disposed) { await api.run(row.id); await refresh() }
+          if (!confirmed || disposed) return
+          // The request answers only when a code run ends, which since OpenCode 2.6 has no time limit by default,
+          // so the window never waits on it: delete must stay available to stop a run that hangs.
+          launched(row.id, true)
+          void api.run(row.id).catch((cause) => context.ui.toast.show({
+            variant: "error", title: text().runFailedTitle,
+            message: `${row.name || row.id}: ${cause instanceof Error ? cause.message : String(cause)}`,
+          })).finally(() => {
+            launched(row.id, false)
+            if (!disposed) void refresh(true)
+          })
+          await refresh()
         }}
         remove={async (row) => {
           const confirmed = await context.ui.dialog.confirm({ title: text().deleteTitle, message: text().deleteMessage(row.name || row.id, row.session?.title || row.sessionID || "—"), label: { confirm: text().confirmDelete, cancel: text().cancel } })

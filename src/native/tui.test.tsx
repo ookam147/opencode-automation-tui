@@ -170,6 +170,47 @@ describe("V2 native TUI host integration", () => {
     expect(h.state.released).toBe(true)
   })
 
+  test("run now never holds the window: a run that does not answer still lets delete through", async () => {
+    const h = host({ type: "session", sessionID: "ses_test" })
+    h.context.client.experimental.automation.run = (async ({ automationID }: { automationID: string }) => {
+      h.runs.push(automationID)
+      return new Promise(() => {})
+    }) as never
+    h.state.confirmDelete = true
+    const cleanup = await plugin.setup(h.context)
+    const app = await testRender(() => h.state.slot!.render({ sessionID: "ses_test" }) as never, { width: 120, height: 30 })
+    try {
+      await h.layers[0]!.commands![0]!.run()
+      await settle(app)
+      const keys = h.layers.at(-1)!.commands!
+      await keys.find((item) => item.bind === "n")!.run()
+      await settle(app)
+      expect(h.runs).toEqual(["aut_test"])
+      expect(app.captureCharFrame()).toContain("执行中")
+      // Still in flight, so it is not offered again.
+      await keys.find((item) => item.bind === "n")!.run()
+      await settle(app)
+      expect(h.runs).toEqual(["aut_test"])
+      await keys.find((item) => item.bind === "d")!.run()
+      await settle(app)
+      expect(h.deletions).toEqual(["aut_test"])
+    } finally { app.renderer.destroy(); if (typeof cleanup === "function") await cleanup() }
+  })
+  test("a run now the server refuses shows as an error notice", async () => {
+    const h = host({ type: "session", sessionID: "ses_test" })
+    h.context.client.experimental.automation.run = (async () => { throw new Error("The automation is already running") }) as never
+    h.state.confirmDelete = true
+    const cleanup = await plugin.setup(h.context)
+    const app = await testRender(() => h.state.slot!.render({ sessionID: "ses_test" }) as never, { width: 120, height: 30 })
+    try {
+      await h.layers[0]!.commands![0]!.run()
+      await settle(app)
+      await h.layers.at(-1)!.commands!.find((item) => item.bind === "n")!.run()
+      await settle(app)
+      expect(h.toasts).toEqual([expect.objectContaining({ variant: "error", title: "立即运行失败", message: "原生提醒: The automation is already running" })])
+      expect(app.captureCharFrame()).not.toContain("执行中")
+    } finally { app.renderer.destroy(); if (typeof cleanup === "function") await cleanup() }
+  })
   test("defaults to Chinese whatever the machine time zone is", async () => {
     const h = host({ type: "session", sessionID: "ses_test" })
     const original = Intl.DateTimeFormat.prototype.resolvedOptions

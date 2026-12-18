@@ -204,12 +204,12 @@ var zh = {
       ["\u03BB", "Code Mode \u811A\u672C\uFF1A\u8FD0\u884C\u811A\u672C\uFF0C\u6309\u9700\u5524\u9192 AI"],
       ["$", "Shell \u547D\u4EE4\uFF1A\u8FD0\u884C\u547D\u4EE4\uFF0C\u4E0D\u8C03\u7528 AI"],
       ["\u5931\u8D25", "\u4E0A\u6B21\u8FD0\u884C\u5931\u8D25"],
-      ["\u6267\u884C\u4E2D", "Shell \u547D\u4EE4\u6216\u811A\u672C\u6B63\u5728\u8FD0\u884C"]
+      ["\u6267\u884C\u4E2D", "\u8FD9\u6B21\u8FD0\u884C\u8FD8\u6CA1\u7ED3\u675F\uFF08\u5B9A\u65F6\u8FD0\u884C\uFF0C\u6216\u7ACB\u5373\u8FD0\u884C\u7684 Shell \u547D\u4EE4\u548C\u811A\u672C\uFF09"]
     ] },
     { title: "\u56DB\u79CD\u52A8\u4F5C", items: [
       ["\u63D0\u793A\u8BCD", "\u89E6\u53D1\u65F6\u628A\u63D0\u793A\u8BCD\u53D1\u8FDB\u76EE\u6807\u4F1A\u8BDD\uFF0C\u4F1A\u8BDD\u91CC\u7684 AI \u63A5\u7740\u5904\u7406\uFF0C\u56DE\u590D\u51FA\u73B0\u5728\u90A3\u4E2A\u4F1A\u8BDD\u91CC\u3002"],
       ["\u5B50\u4EE3\u7406", "\u6BCF\u6B21\u89E6\u53D1\u65B0\u5F00\u4E00\u4E2A\u5B50\u4F1A\u8BDD\uFF0C\u4EA4\u7ED9\u6307\u5B9A\u7684\u5B50\u4EE3\u7406\u5904\u7406\u3002\u7ED3\u679C\u53EA\u7559\u5728\u5B50\u4F1A\u8BDD\u91CC\uFF0C\u539F\u4F1A\u8BDD\u6536\u4E0D\u5230\u6D88\u606F\uFF0C\u539F\u6765\u7684 AI \u4E5F\u4E0D\u4F1A\u88AB\u53EB\u9192\uFF1B\u8981\u770B\u7ED3\u679C\uFF0C\u9700\u4ECE\u4F1A\u8BDD\u5217\u8868\u6253\u5F00\u90A3\u4E2A\u5B50\u4F1A\u8BDD\u3002"],
-      ["Code Mode", "\u8FD0\u884C\u4E00\u6BB5\u811A\u672C\uFF0C\u4E0D\u8C03\u7528 AI\u3002\u811A\u672C\u53EF\u4EE5\u67E5\u6570\u636E\uFF08\u4F8B\u5982\u7528 fetch \u8BF7\u6C42\u63A5\u53E3\uFF09\uFF0C\u8FD4\u56DE send \u65F6\u624D\u5524\u9192 AI\uFF0C\u8FD4\u56DE done \u65F6\u7ED3\u675F\u4EFB\u52A1\uFF0C\u8FD4\u56DE state \u7559\u7ED9\u4E0B\u6B21\u8FD0\u884C\u3002\u5355\u6B21\u9650\u65F6 30 \u79D2\uFF1B\u8FD0\u884C\u5931\u8D25\u4F1A\u8BB0\u5F55\u4E0B\u6765\uFF0C\u4E0B\u6B21\u7167\u5E38\u8FD0\u884C\u3002"],
+      ["Code Mode", "\u8FD0\u884C\u4E00\u6BB5\u811A\u672C\uFF0C\u4E0D\u8C03\u7528 AI\u3002\u811A\u672C\u53EF\u4EE5\u67E5\u6570\u636E\uFF08\u4F8B\u5982\u7528 fetch \u8BF7\u6C42\u63A5\u53E3\uFF09\uFF0C\u8FD4\u56DE send \u65F6\u624D\u5524\u9192 AI\uFF0C\u8FD4\u56DE done \u65F6\u7ED3\u675F\u4EFB\u52A1\uFF0C\u8FD4\u56DE state \u7559\u7ED9\u4E0B\u6B21\u8FD0\u884C\u3002\u9ED8\u8BA4\u4E0D\u9650\u65F6\uFF0C\u53EF\u4E3A Code Mode \u548C Shell \u4EFB\u52A1\u8BBE\u7F6E\u8D85\u65F6\uFF08OpenCode 2.6+\uFF09\uFF1B\u8FD0\u884C\u5931\u8D25\u4F1A\u8BB0\u5F55\u4E0B\u6765\uFF0C\u4E0B\u6B21\u7167\u5E38\u8FD0\u884C\u3002"],
       ["Shell", "\u5728\u4EFB\u52A1\u76EE\u5F55\u91CC\u8FD0\u884C\u4E00\u6761\u56FA\u5B9A\u547D\u4EE4\uFF0C\u4E0D\u8C03\u7528 AI\uFF0C\u8BB0\u5F55\u9000\u51FA\u7801\u548C\u8F93\u51FA\u3002"]
     ] },
     { title: "\u8BE6\u60C5\u91CC\u7684\u5B57\u6BB5", items: [
@@ -220,7 +220,8 @@ var zh = {
       ["\u6A21\u578B", "\u5B50\u4EE3\u7406\u4EFB\u52A1\u6307\u5B9A\u7684\u6A21\u578B\uFF1B\u672A\u6307\u5B9A\u65F6\u7528\u5B50\u4EE3\u7406\u81EA\u5DF1\u7684\u6A21\u578B\u3002"]
     ] },
     { title: "\u7ACB\u5373\u8FD0\u884C", items: [
-      ["n", "\u9A6C\u4E0A\u8FD0\u884C\u4E00\u6B21\u8FD0\u884C\u4E2D\u7684\u5B9A\u65F6\u4EFB\u52A1\uFF0C\u8BA1\u5165\u8FD0\u884C\u6B21\u6570\uFF0C\u4E0B\u6B21\u65F6\u95F4\u4E0D\u53D8\u3002\u5DF2\u6682\u505C\u3001\u5DF2\u7ED3\u675F\u7684\u4EFB\u52A1\u548C\u4E8B\u4EF6\u76D1\u542C\u4E0D\u80FD\u7ACB\u5373\u8FD0\u884C\u3002"]
+      ["n", "\u9A6C\u4E0A\u8FD0\u884C\u4E00\u6B21\u8FD0\u884C\u4E2D\u7684\u5B9A\u65F6\u4EFB\u52A1\uFF0C\u8BA1\u5165\u8FD0\u884C\u6B21\u6570\uFF0C\u4E0B\u6B21\u65F6\u95F4\u4E0D\u53D8\u3002\u5DF2\u6682\u505C\u3001\u5DF2\u7ED3\u675F\u7684\u4EFB\u52A1\u548C\u4E8B\u4EF6\u76D1\u542C\u4E0D\u80FD\u7ACB\u5373\u8FD0\u884C\u3002"],
+      ["", "\u8FD0\u884C\u5728\u540E\u53F0\u8FDB\u884C\uFF0C\u7A97\u53E3\u91CC\u7684\u5176\u4ED6\u64CD\u4F5C\u7167\u5E38\u53EF\u7528\uFF1B\u8FD0\u884C\u51FA\u9519\u65F6\u4F1A\u5F39\u51FA\u63D0\u793A\u3002"]
     ] }
   ],
   automationID: "\u4EFB\u52A1 ID",
@@ -285,6 +286,7 @@ var zh = {
   runTitle: "\u7ACB\u5373\u8FD0\u884C",
   runMessage: (name) => `\u73B0\u5728\u8FD0\u884C\u4E00\u6B21\u300C${name}\u300D\u5417\uFF1F
 \u8BA1\u5165\u8FD0\u884C\u6B21\u6570\uFF0C\u4E0B\u6B21\u8FD0\u884C\u65F6\u95F4\u4E0D\u53D8\u3002`,
+  runFailedTitle: "\u7ACB\u5373\u8FD0\u884C\u5931\u8D25",
   deleteTitle: "\u5220\u9664\u81EA\u52A8\u5316\u4EFB\u52A1",
   deleteMessage: (name, session) => `\u786E\u5B9A\u5220\u9664\u300C${name}\u300D\u5417\uFF1F
 \u521B\u5EFA\u4F1A\u8BDD\uFF1A${session}
@@ -338,12 +340,12 @@ var en = {
       ["\u03BB", "Code Mode script: wakes an agent only when needed"],
       ["$", "Shell command: no AI call"],
       ["failed", "The last run failed"],
-      ["running", "A shell command or script is running now"]
+      ["running", "This run has not finished yet (a scheduled run, or a shell command or script run now)"]
     ] },
     { title: "Actions", items: [
       ["Prompt", "Sends the prompt into the target session; the agent there handles it and replies in that session."],
       ["Subagent", "Each run opens a new child session and hands the prompt to the named subagent. The result stays in that child session: the original session gets no message and its agent is not woken. Open the child session from the session list to see it."],
-      ["Code Mode", "Runs a script without calling AI. The script can read data (for example with fetch); returning send wakes an agent, done ends the automation, and state is kept for the next run. Each run is capped at 30 seconds; a failed run is recorded and the next one runs on schedule."],
+      ["Code Mode", "Runs a script without calling AI. The script can read data (for example with fetch); returning send wakes an agent, done ends the automation, and state is kept for the next run. Runs have no time limit unless the Code Mode or shell automation sets a timeout (OpenCode 2.6+); a failed run is recorded and the next one runs on schedule."],
       ["Shell", "Runs one fixed command in the automation's directory without calling AI, and records its exit code and output."]
     ] },
     { title: "Detail fields", items: [
@@ -354,7 +356,8 @@ var en = {
       ["Model", "The model a subagent automation asks for; without one, the subagent's own model applies."]
     ] },
     { title: "Run now", items: [
-      ["n", "Runs an active timer once right away. It counts as a normal run and the next run time stays put. Paused or done automations and event watches cannot run now."]
+      ["n", "Runs an active timer once right away. It counts as a normal run and the next run time stays put. Paused or done automations and event watches cannot run now."],
+      ["", "It runs in the background, so the rest of the window stays usable; an error shows as a notice."]
     ] }
   ],
   automationID: "Automation ID",
@@ -422,6 +425,7 @@ var en = {
   runTitle: "Run now",
   runMessage: (name) => `Run \u201C${name}\u201D once now?
 It counts as a normal run; the next run time stays put.`,
+  runFailedTitle: "Run now failed",
   deleteTitle: "Delete automation",
   deleteMessage: (name, session) => `Delete \u201C${name}\u201D?
 Created in: ${session}
@@ -733,7 +737,11 @@ function AutomationWindow(props) {
     if (row)
       invoke(() => props.remove(row));
   };
-  const runnable = (row) => !!row && !!props.runNow && canRunNow(row);
+  const isRunning = (row) => !!row.running || !!props.launching?.().has(row.id);
+  const runnable = (row) => !!row && !!props.runNow && canRunNow({
+    ...row,
+    running: isRunning(row)
+  });
   const runNow = () => {
     const row = selected();
     if (runnable(row))
@@ -1087,7 +1095,7 @@ function AutomationWindow(props) {
               return kind ? `${ACTION_GLYPHS[kind]} ` : "";
             };
             const failed = () => row.status !== "done" && row.lastOutcome === "failed" ? ` ${text().failedTag}` : "";
-            const running = () => row.running ? ` ${text().runningTag}` : "";
+            const running = () => isRunning(row) ? ` ${text().runningTag}` : "";
             const room = () => nameWidth() - columns(marker()) - columns(failed()) - columns(running());
             const name = () => fit(title(row), room()).trimEnd();
             const pad = () => " ".repeat(Math.max(0, room() - columns(name())));
@@ -1319,7 +1327,7 @@ function AutomationWindow(props) {
       _$insert(_el$38, () => `  \xB7  ${describeTrigger(row().trigger)}`);
       _$insert(_el$36, _$createComponent(Show, {
         get when() {
-          return row().running;
+          return isRunning(row());
         },
         get children() {
           var _el$39 = _$createElement("span");
@@ -2067,6 +2075,15 @@ var tui_default = Plugin.define({
       const [loading, setLoading] = createSignal2(false);
       const [error, setError] = createSignal2();
       const [room, setRoom] = createSignal2();
+      const [launching, setLaunching] = createSignal2(new Set);
+      const launched = (id, inFlight) => setLaunching((current) => {
+        const next = new Set(current);
+        if (inFlight)
+          next.add(id);
+        else
+          next.delete(id);
+        return next;
+      });
       let active;
       let disposed = false;
       let serial = 0;
@@ -2111,7 +2128,7 @@ var tui_default = Plugin.define({
         onCleanup2(() => clearInterval(interval));
       });
       createEffect2(() => {
-        if (!rows().some((row) => row.running))
+        if (!rows().some((row) => row.running) && !launching().size)
           return;
         const interval = setInterval(() => {
           if (!refreshing)
@@ -2182,15 +2199,25 @@ var tui_default = Plugin.define({
             await refresh();
           }
         },
+        launching,
         runNow: async (row) => {
           const confirmed = await context.ui.dialog.confirm({
             title: text().runTitle,
             message: text().runMessage(row.name || row.id)
           });
-          if (confirmed && !disposed) {
-            await api.run(row.id);
-            await refresh();
-          }
+          if (!confirmed || disposed)
+            return;
+          launched(row.id, true);
+          api.run(row.id).catch((cause) => context.ui.toast.show({
+            variant: "error",
+            title: text().runFailedTitle,
+            message: `${row.name || row.id}: ${cause instanceof Error ? cause.message : String(cause)}`
+          })).finally(() => {
+            launched(row.id, false);
+            if (!disposed)
+              refresh(true);
+          });
+          await refresh();
         },
         remove: async (row) => {
           const confirmed = await context.ui.dialog.confirm({

@@ -355,6 +355,26 @@ describe("automation window", () => {
       expect(m.calls).toContain("run:sub")
     } finally { m.app.renderer.destroy() }
   })
+  test("a run now still in flight shows as running and is not offered again", async () => {
+    const [launching, setLaunching] = createSignal<ReadonlySet<string>>(new Set(["a"]))
+    const calls: string[] = []
+    const app = await testRender(() => <AutomationWindow rows={() => [row("a")]} loading={() => false} error={() => undefined}
+      currentSessionID={() => "session-1"} theme={() => theme} launching={launching}
+      refresh={() => {}} pause={() => {}} resume={() => {}} runNow={(item) => { calls.push(`run:${item.id}`) }}
+      remove={() => {}} openSession={() => {}} close={() => {}} />, { width: 150, height: 40 })
+    try {
+      await app.flush()
+      expect(app.captureCharFrame()).toContain("执行中")
+      expect(app.captureCharFrame()).not.toContain("n 立即运行")
+      app.mockInput.pressKey("n")
+      await new Promise((resolve) => setTimeout(resolve, 35))
+      expect(calls).toEqual([])
+      setLaunching(new Set<string>())
+      await app.flush()
+      expect(app.captureCharFrame()).not.toContain("执行中")
+      expect(app.captureCharFrame()).toContain("n 立即运行")
+    } finally { app.renderer.destroy() }
+  })
   test("filters native status and current/all session scope", async () => {
     const m = await mount([row("active"), row("paused", "paused"), row("done", "done"), row("other", "active", "session-2")])
     try {

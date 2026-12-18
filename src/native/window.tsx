@@ -28,8 +28,10 @@ export type AutomationWindowProps = {
   refresh(): void | Promise<void>
   pause(row: AutomationRow): void | Promise<void>
   resume(row: AutomationRow): void | Promise<void>
-  /** Runs an active timer once now; the shortcut is hidden without it. */
+  /** Runs an active timer once now; the shortcut is hidden without it. Should settle once started, not when the run ends. */
   runNow?(row: AutomationRow): void | Promise<void>
+  /** Automations whose Run now is still in flight: shown as running, and not offered to run again. */
+  launching?: Accessor<ReadonlySet<string>>
   remove(row: AutomationRow): void | Promise<void>
   openSession(row: AutomationRow): void | Promise<void>
   close(): void | Promise<void>
@@ -172,7 +174,9 @@ export function AutomationWindow(props: AutomationWindowProps) {
     if (row?.status === "paused") void invoke(() => props.resume(row))
   }
   const remove = () => { const row = selected(); if (row) void invoke(() => props.remove(row)) }
-  const runnable = (row: AutomationRow | undefined): row is AutomationRow => !!row && !!props.runNow && canRunNow(row)
+  const isRunning = (row: AutomationRow) => !!row.running || !!props.launching?.().has(row.id)
+  const runnable = (row: AutomationRow | undefined): row is AutomationRow =>
+    !!row && !!props.runNow && canRunNow({ ...row, running: isRunning(row) })
   const runNow = () => { const row = selected(); if (runnable(row)) void invoke(() => props.runNow!(row)) }
   const open = () => { const row = selected(); if (row && targetSessionID(row)) void invoke(() => props.openSession(row)) }
   const settings = () => { if (props.openSettings) void invoke(() => props.openSettings!()) }
@@ -295,7 +299,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
             const marker = () => { const kind = actionKind(row.action); return kind ? `${ACTION_GLYPHS[kind]} ` : "" }
             /** The last run failed (an active retry, or the reason it paused); say so without opening the details. */
             const failed = () => row.status !== "done" && row.lastOutcome === "failed" ? ` ${text().failedTag}` : ""
-            const running = () => row.running ? ` ${text().runningTag}` : ""
+            const running = () => isRunning(row) ? ` ${text().runningTag}` : ""
             const room = () => nameWidth() - columns(marker()) - columns(failed()) - columns(running())
             /** Unpadded, so the failure tag follows the name; the padding goes after the tag instead. */
             const name = () => fit(title(row), room()).trimEnd()
@@ -368,7 +372,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
       <text wrapMode="none" flexShrink={0}>
         <span style={{ fg: statusColor(row().status) }}>{`${STATUS_GLYPHS[row().status]} ${text().statuses[row().status]}`}</span>
         <span style={{ fg: faint() }}>{`  ·  ${describeTrigger(row().trigger)}`}</span>
-        <Show when={row().running}><span style={{ fg: theme().info }}>{`  ·  ${text().runningTag}`}</span></Show>
+        <Show when={isRunning(row())}><span style={{ fg: theme().info }}>{`  ·  ${text().runningTag}`}</span></Show>
       </text>
       <box height={1} flexShrink={0} />
       <Field label={text().next}>{row().status === "active" && row().nextDueAt !== undefined

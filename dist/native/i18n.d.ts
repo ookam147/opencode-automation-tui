@@ -102,6 +102,7 @@ export declare function words(language?: Language): {
     resumeMessage: string;
     runTitle: string;
     runMessage: (name: string) => string;
+    runFailedTitle: string;
     deleteTitle: string;
     deleteMessage: (name: string, session: string) => string;
     confirmDelete: string;

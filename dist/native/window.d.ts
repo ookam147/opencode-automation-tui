@@ -23,8 +23,10 @@ export type AutomationWindowProps = {
     refresh(): void | Promise<void>;
     pause(row: AutomationRow): void | Promise<void>;
     resume(row: AutomationRow): void | Promise<void>;
-    /** Runs an active timer once now; the shortcut is hidden without it. */
+    /** Runs an active timer once now; the shortcut is hidden without it. Should settle once started, not when the run ends. */
     runNow?(row: AutomationRow): void | Promise<void>;
+    /** Automations whose Run now is still in flight: shown as running, and not offered to run again. */
+    launching?: Accessor<ReadonlySet<string>>;
     remove(row: AutomationRow): void | Promise<void>;
     openSession(row: AutomationRow): void | Promise<void>;
     close(): void | Promise<void>;

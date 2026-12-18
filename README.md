@@ -4,7 +4,7 @@
 
 A TUI plugin for viewing and managing OpenCode's **native Automations** from inside a session: see when each automation runs, what it does and how its last run went, and pause, resume or delete it.
 
-Requires OpenCode **2.4.6** or later (verified on 2.5.1). OpenCode owns timing, storage and execution; this plugin only reads and manages. It installs no system timers, spawns no processes and registers no competing scheduler tools.
+Requires OpenCode **2.4.6** or later (verified on 2.6.3). OpenCode owns timing, storage and execution; this plugin only reads and manages. It installs no system timers, spawns no processes and registers no competing scheduler tools.
 
 ![Automations window](https://raw.githubusercontent.com/ookam147/opencode-automation-tui/main/docs/screenshots/window-en.png)
 
@@ -46,7 +46,7 @@ Automations are on by default. To turn them off for a directory, set `"automatio
 | `λ` | Code Mode script: wakes an agent only when needed |
 | `$` | Shell command: no AI call |
 | red `failed` | The last run failed |
-| `running` | A shell command or script is running now (refreshes every 2 seconds until it ends) |
+| `running` | A run has not finished yet: a scheduled run, or a shell command or script run now (refreshes every 2 seconds until it ends) |
 
 The same explanations are one keypress away (`h`):
 
@@ -100,7 +100,7 @@ OpenCode keeps only the **last** run's result, not a per-run history, so “Runs
 | `/` | Search names, prompts, commands, scripts, sessions, directories and last output |
 | `r` | Refresh now |
 | `p` | Pause / resume |
-| `n` | Run now (asks first; active timers only — not paused, done or event watches; the next run time stays put) |
+| `n` | Run now (asks first; active timers only — not paused, done or event watches; the next run time stays put). It runs in the background, so the window stays usable |
 | `d` | Delete (asks first; deletes the automation only, not its session or messages) |
 | `o` | Open the session the prompt goes to; for subagent, code and shell automations, the creating session |
 | `c` | Settings |

@@ -1,4 +1,4 @@
-/** Mirrors `Automation.Info` from OpenCode 2.5; timestamps are epoch milliseconds. */
+/** Mirrors `Automation.Info` from OpenCode 2.6; timestamps are epoch milliseconds. */
 export type AutomationTrigger = {
     type: "at";
     at: string;
@@ -60,7 +60,9 @@ export type Automation = {
     lastRunAt?: number;
     lastOutcome?: AutomationOutcome;
     lastOutput?: string;
-    /** A shell or code run is still in progress in the server process; prompts only enqueue and never set it. */
+    /** Longest a code or shell run may take, such as "10 minutes" (OpenCode 2.6+); unset means no limit. */
+    timeout?: string;
+    /** A run is still in progress in the server process that answered: any scheduled run, or a shell or code Run now. */
     running?: boolean;
     /** JSON a code action keeps between runs. */
     state?: unknown;

@@ -1,6 +1,6 @@
 {
   "name": "@ookam147/opencode-automation-tui",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Native OpenCode automation center with session-aware TUI management",
   "main": "dist/native/server.js",
   "types": "dist/native/server.d.ts",

@@ -1,8 +1,9 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
 import type { BoxRenderable, Renderable } from "@opentui/core"
-import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js"
 import { createAutomationClient } from "./client.js"
+import { editAutomation } from "./edit.js"
 import { targetSessionID, type AutomationRow } from "./model.js"
 import { composerRoom } from "./room.js"
 import { retainUnchangedRows } from "./snapshot.js"
@@ -13,6 +14,9 @@ import { AutomationWindow, type AutomationWindowTheme } from "./window.js"
 
 export const id = "opencode-scheduler"
 const RUNNING_REFRESH_MS = 2_000
+/** How long a run is followed every 2 seconds before falling back to RUNNING_SLOW_REFRESH_MS. */
+const RUNNING_FAST_FOR_MS = 2 * 60_000
+const RUNNING_SLOW_REFRESH_MS = 15_000
 
 export default Plugin.define({
   id,
@@ -149,11 +153,21 @@ export default Plugin.define({
         onCleanup(() => clearInterval(interval))
       })
 
-      // Follow a run closely until it finishes, whatever the refresh setting.
+      // Follow a run closely until it finishes, whatever the refresh setting. A run that never ends (a hung prompt
+      // admission, a script without a timeout) is followed less often after a while rather than every 2 seconds.
+      const anyRunning = createMemo(() => rows().some((row) => row.running) || launching().size > 0)
       createEffect(() => {
-        if (!rows().some((row) => row.running) && !launching().size) return
-        const interval = setInterval(() => { if (!refreshing) void refresh(true) }, RUNNING_REFRESH_MS)
-        onCleanup(() => clearInterval(interval))
+        if (!anyRunning()) return
+        const since = Date.now()
+        let timer: ReturnType<typeof setTimeout>
+        const next = () => {
+          timer = setTimeout(() => {
+            if (!refreshing) void refresh(true)
+            next()
+          }, Date.now() - since < RUNNING_FAST_FOR_MS ? RUNNING_REFRESH_MS : RUNNING_SLOW_REFRESH_MS)
+        }
+        next()
+        onCleanup(() => clearTimeout(timer))
       })
 
       // Cover the conversation above the message box, never the sidebar or the message box itself.
@@ -208,6 +222,21 @@ export default Plugin.define({
           const confirmed = await context.ui.dialog.confirm({ title: text().deleteTitle, message: text().deleteMessage(row.name || row.id, row.session?.title || row.sessionID || "—"), label: { confirm: text().confirmDelete, cancel: text().cancel } })
           if (confirmed && !disposed) { await api.remove(row.id); await refresh() }
         }}
+        edit={api.canUpdate ? async (row) => {
+          await editAutomation({
+            language,
+            select: (options) => context.ui.dialog.select(options),
+            prompt: (options) => context.ui.dialog.prompt(options),
+            confirm: (options) => context.ui.dialog.confirm(options),
+            toast: (options) => context.ui.toast.show(options),
+            update: (id, changes) => api.update(id, changes),
+            ...(api.canAskAgent ? { askAgent: (owner: string, request: string) => api.askAgent(owner, request) } : {}),
+            changed: () => disposed ? undefined : refresh(true),
+            openSession: (owner) => { if (owner !== sessionID) context.ui.router.navigate({ type: "session", sessionID: owner }) },
+          }, row)
+          // The dialogs had the keyboard; give it back to the window.
+          if (!disposed && box && !box.isDestroyed) box.focus()
+        } : undefined}
         openSession={(row) => {
           // The window stays open and follows into the conversation the automation prompts.
           const target = targetSessionID(row)

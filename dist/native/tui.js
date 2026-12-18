@@ -1,9 +1,9 @@
 // @bun
 // src/native/tui.tsx
-import { memo as _$memo2 } from "@opentui/solid";
 import { createComponent as _$createComponent2 } from "@opentui/solid";
+import { memo as _$memo2 } from "@opentui/solid";
 import { Plugin } from "@opencode/plugin/tui";
-import { createEffect as createEffect2, createSignal as createSignal2, onCleanup as onCleanup2, onMount as onMount2, Show as Show2 } from "solid-js";
+import { createEffect as createEffect2, createMemo as createMemo2, createSignal as createSignal2, onCleanup as onCleanup2, onMount as onMount2, Show as Show2 } from "solid-js";
 
 // src/native/model.ts
 function targetSessionID(row) {
@@ -19,6 +19,32 @@ function codeWake(row) {
 }
 function canRunNow(row) {
   return row.status === "active" && row.trigger.type !== "event" && !row.running;
+}
+function editableFields(row) {
+  const timer = row.trigger.type !== "event";
+  const kind = row.action.type;
+  return [
+    "name",
+    ...timer ? ["trigger"] : [],
+    ...timer && kind === "prompt" ? ["prompt"] : [],
+    ...timer && kind === "shell" ? ["command"] : [],
+    ...timer && kind === "code" ? ["code", "args"] : [],
+    "expires",
+    ...kind !== "prompt" ? ["timeout"] : [],
+    ...kind === "code" ? ["state"] : []
+  ];
+}
+function needsApproval(row, field) {
+  if (field === "trigger")
+    return row.action.type !== "prompt";
+  if (field === "command" || field === "code" || field === "args")
+    return true;
+  return field === "prompt" && row.action.type === "prompt" && !!row.action.to.subagent;
+}
+function wantsApproval(error) {
+  if (!(error instanceof Error))
+    return false;
+  return error.name === "ForbiddenError" || /needs approval|tool call in a local session|owning session/i.test(error.message);
 }
 function belongsTo(row, sessionID) {
   return !!sessionID && (row.sessionID === sessionID || targetSessionID(row) === sessionID);
@@ -138,36 +164,20 @@ function createAutomationClient(client, lookup = () => {
     },
     async remove(id) {
       await api.delete({ automationID: id });
+    },
+    canUpdate: typeof api.update === "function",
+    async update(id, changes) {
+      if (!api.update)
+        throw new Error("Editing automations needs OpenCode 2.6 or later");
+      return toAutomation(await api.update({ automationID: id, ...changes }));
+    },
+    canAskAgent: typeof client.session?.command === "function",
+    async askAgent(sessionID, text) {
+      if (!client.session?.command)
+        throw new Error("This OpenCode cannot run session commands");
+      await client.session.command({ sessionID, name: "automation", text });
     }
   };
-}
-
-// src/native/room.ts
-var MIN_ROOM = 12;
-function composerRoom(box) {
-  let branch = box;
-  for (let column = box.parent;column; branch = column, column = column.parent) {
-    const rows = column.getChildren();
-    const messages = rows[0];
-    if (!messages || messages === branch)
-      continue;
-    if (!messages.getChildren().some((item) => ("scrollChildIntoView" in item)))
-      continue;
-    const otherRows = rows.reduce((total, row) => row === branch || row === messages ? total : total + row.height, 0);
-    const besideBox = branch.height - box.height;
-    return Math.max(MIN_ROOM, column.height - 1 - otherRows - besideBox);
-  }
-  return;
-}
-
-// src/native/snapshot.ts
-function retainUnchangedRows(previous, next) {
-  const byID = new Map(previous.map((row) => [row.id, row]));
-  const result = next.map((row) => {
-    const old = byID.get(row.id);
-    return old && JSON.stringify(old) === JSON.stringify(row) ? old : row;
-  });
-  return result.length === previous.length && result.every((row, index) => row === previous[index]) ? previous : result;
 }
 
 // src/native/i18n.ts
@@ -217,11 +227,18 @@ var zh = {
       ["\u4E0A\u6B21\u8F93\u51FA", "\u4E0A\u6B21\u8FD0\u884C\u7559\u4E0B\u7684\u8BB0\u5F55\uFF1AShell \u7684\u9000\u51FA\u7801\u548C\u8F93\u51FA\u3001\u811A\u672C\u7684\u65E5\u5FD7\u3001\u6682\u505C\u539F\u56E0\u7B49\u3002"],
       ["\u4FDD\u5B58\u7684\u72B6\u6001", "Code Mode \u811A\u672C\u7559\u7ED9\u4E0B\u6B21\u8FD0\u884C\u7684\u6570\u636E\u3002"],
       ["\u53D1\u9001\u5230", "\u63D0\u793A\u8BCD\u53D1\u5F80\u7684\u4F1A\u8BDD\uFF1B\u53EA\u6709\u53D1\u5230\u521B\u5EFA\u4F1A\u8BDD\u4EE5\u5916\u7684\u4F1A\u8BDD\u65F6\u624D\u663E\u793A\u3002"],
-      ["\u6A21\u578B", "\u5B50\u4EE3\u7406\u4EFB\u52A1\u6307\u5B9A\u7684\u6A21\u578B\uFF1B\u672A\u6307\u5B9A\u65F6\u7528\u5B50\u4EE3\u7406\u81EA\u5DF1\u7684\u6A21\u578B\u3002"]
+      ["\u6A21\u578B", "\u5B50\u4EE3\u7406\u4EFB\u52A1\u6307\u5B9A\u7684\u6A21\u578B\uFF1B\u672A\u6307\u5B9A\u65F6\u7528\u5B50\u4EE3\u7406\u81EA\u5DF1\u7684\u6A21\u578B\u3002"],
+      ["\u8D85\u65F6", "Code Mode \u548C Shell \u6BCF\u6B21\u8FD0\u884C\u7684\u65F6\u957F\u4E0A\u9650\uFF0C\u8D85\u8FC7\u5373\u8BB0\u4E3A\u5931\u8D25\uFF1B\u4E0D\u8BBE\u7F6E\u5219\u4E0D\u9650\u65F6\u3002"]
     ] },
     { title: "\u7ACB\u5373\u8FD0\u884C", items: [
       ["n", "\u9A6C\u4E0A\u8FD0\u884C\u4E00\u6B21\u8FD0\u884C\u4E2D\u7684\u5B9A\u65F6\u4EFB\u52A1\uFF0C\u8BA1\u5165\u8FD0\u884C\u6B21\u6570\uFF0C\u4E0B\u6B21\u65F6\u95F4\u4E0D\u53D8\u3002\u5DF2\u6682\u505C\u3001\u5DF2\u7ED3\u675F\u7684\u4EFB\u52A1\u548C\u4E8B\u4EF6\u76D1\u542C\u4E0D\u80FD\u7ACB\u5373\u8FD0\u884C\u3002"],
-      ["", "\u8FD0\u884C\u5728\u540E\u53F0\u8FDB\u884C\uFF0C\u7A97\u53E3\u91CC\u7684\u5176\u4ED6\u64CD\u4F5C\u7167\u5E38\u53EF\u7528\uFF1B\u8FD0\u884C\u51FA\u9519\u65F6\u4F1A\u5F39\u51FA\u63D0\u793A\u3002"]
+      ["", "\u8FD0\u884C\u5728\u540E\u53F0\u8FDB\u884C\uFF0C\u7A97\u53E3\u91CC\u7684\u5176\u4ED6\u64CD\u4F5C\u7167\u5E38\u53EF\u7528\uFF1B\u8FD0\u884C\u51FA\u9519\u65F6\u4F1A\u5F39\u51FA\u63D0\u793A\u3002"],
+      ["", "\u4EFB\u52A1\u4E00\u76F4\u300C\u6267\u884C\u4E2D\u300D\u4E0D\u7ED3\u675F\u65F6\uFF0C\u5220\u9664\u5B83\u53EF\u4EE5\u505C\u4E0B\u8FD9\u6B21\u8FD0\u884C\u3002"]
+    ] },
+    { title: "\u7F16\u8F91", items: [
+      ["e", "\u539F\u5730\u4FEE\u6539\u4EFB\u52A1\uFF0C\u4EFB\u52A1 ID\u3001\u8FD0\u884C\u6B21\u6570\u548C\u4FDD\u5B58\u7684\u72B6\u6001\u90FD\u4FDD\u7559\uFF08\u9700\u8981 OpenCode 2.6+\uFF09\u3002\u53EF\u6539\u540D\u79F0\u3001\u622A\u6B62\u65F6\u95F4\u548C\u5B9A\u65F6\u4EFB\u52A1\u7684\u89E6\u53D1\u65F6\u95F4\uFF0C\u4EE5\u53CA\u63D0\u793A\u8BCD\u3001Shell \u547D\u4EE4\u3001\u811A\u672C\u548C\u53C2\u6570\u3001\u8D85\u65F6\u3001\u4FDD\u5B58\u7684\u72B6\u6001\u3002"],
+      ["", "\u6B63\u5728\u8FDB\u884C\u7684\u90A3\u6B21\u8FD0\u884C\u6309\u65E7\u8BBE\u7F6E\u8DD1\u5B8C\uFF1B\u6682\u505C\u7684\u4EFB\u52A1\u6539\u5B8C\u4ECD\u662F\u6682\u505C\uFF1B\u5DF2\u7ED3\u675F\u7684\u4EFB\u52A1\u6362\u4E86\u89E6\u53D1\u65F6\u95F4\u6216\u622A\u6B62\u65F6\u95F4\u4F1A\u91CD\u65B0\u8FD0\u884C\u3002"],
+      ["", "\u6743\u9650\u8BBE\u4E3A\u300C\u8BE2\u95EE\u300D\u65F6\uFF0C\u6539\u547D\u4EE4\u3001\u811A\u672C\u3001\u5B50\u4EE3\u7406\u7B49\u4F1A\u88AB\u62D2\u7EDD\uFF08\u8FD9\u91CC\u6CA1\u4EBA\u5BA1\u6279\uFF09\uFF1B\u4E8B\u4EF6\u76D1\u542C\u7684\u89E6\u53D1\u548C\u52A8\u4F5C\u4E5F\u53EA\u80FD\u5728\u4F1A\u8BDD\u91CC\u6539\u3002\u8FD9\u65F6\u53EF\u4EA4\u7ED9\u521B\u5EFA\u4F1A\u8BDD\u7684 Agent\uFF0C\u5B83\u4F1A\u5728\u90A3\u91CC\u8BF7\u4F60\u5BA1\u6279\u3002"]
     ] }
   ],
   automationID: "\u4EFB\u52A1 ID",
@@ -287,6 +304,47 @@ var zh = {
   runMessage: (name) => `\u73B0\u5728\u8FD0\u884C\u4E00\u6B21\u300C${name}\u300D\u5417\uFF1F
 \u8BA1\u5165\u8FD0\u884C\u6B21\u6570\uFF0C\u4E0B\u6B21\u8FD0\u884C\u65F6\u95F4\u4E0D\u53D8\u3002`,
   runFailedTitle: "\u7ACB\u5373\u8FD0\u884C\u5931\u8D25",
+  timeout: "\u8D85\u65F6",
+  noTimeout: "\u4E0D\u9650\u65F6",
+  edit: "\u7F16\u8F91",
+  editTitle: (name) => `\u7F16\u8F91\u300C${name}\u300D`,
+  editFields: {
+    name: "\u540D\u79F0",
+    trigger: "\u89E6\u53D1\u65F6\u95F4",
+    prompt: "\u63D0\u793A\u8BCD",
+    command: "Shell \u547D\u4EE4",
+    code: "\u811A\u672C",
+    args: "\u811A\u672C\u53C2\u6570",
+    expires: "\u622A\u6B62\u65F6\u95F4",
+    timeout: "\u8D85\u65F6",
+    state: "\u4FDD\u5B58\u7684\u72B6\u6001"
+  },
+  argsHint: "JSON\uFF0C\u6BCF\u6B21\u8FD0\u884C\u4F5C\u4E3A input.args \u4F20\u5165\uFF1B\u7559\u7A7A\u8868\u793A\u4E0D\u4F20",
+  editAgent: "\u4EA4\u7ED9 Agent \u4FEE\u6539\u2026",
+  editAgentHint: "\u8FD9\u91CC\u6539\u4E0D\u4E86\u7684\uFF0C\u5982\u5B50\u4EE3\u7406\u76EE\u6807\u3001\u4E8B\u4EF6\u76D1\u542C\u3001\u6539\u6210\u53E6\u4E00\u79CD\u52A8\u4F5C",
+  approvalHint: "\u9700\u8981\u5BA1\u6279\uFF0C\u53EF\u80FD\u8981\u4EA4\u7ED9 Agent",
+  triggerTypes: { at: "\u5355\u6B21", every: "\u95F4\u9694", cron: "Cron" },
+  triggerHints: {
+    at: "\u65F6\u95F4\u70B9\uFF0C\u5982 2027-01-02T09:00\uFF08\u6309\u65F6\u533A\u89E3\u8BFB\uFF09\u6216 in 10 minutes",
+    every: "\u95F4\u9694\uFF0C\u5982 30 minutes\u30012 hours\uFF08\u63D0\u793A\u8BCD\u4EFB\u52A1\u81F3\u5C11 1 \u5206\u949F\uFF09",
+    cron: "5 \u6BB5 Cron \u8868\u8FBE\u5F0F\uFF0C\u5982 0 9 * * 1-5"
+  },
+  tzHint: "IANA \u65F6\u533A\uFF0C\u5982 Asia/Shanghai\uFF1B\u7559\u7A7A\u4F7F\u7528\u914D\u7F6E\u7684\u9ED8\u8BA4\u65F6\u533A",
+  expiresHint: "\u5982 2027-01-02T09:00\uFF08\u6309\u4EFB\u52A1\u65F6\u533A\u89E3\u8BFB\uFF09\u6216 in 8 hours\uFF1B\u7559\u7A7A\u8868\u793A\u4E0D\u9650",
+  timeoutHint: "\u5982 10 minutes\u300190 seconds\uFF1B\u7559\u7A7A\u8868\u793A\u4E0D\u9650\u65F6",
+  stateHint: "JSON\uFF1B\u7559\u7A7A\u91CD\u7F6E\u4E3A null",
+  invalidJson: "\u4E0D\u662F\u6709\u6548\u7684 JSON",
+  updated: "\u5DF2\u66F4\u65B0",
+  updateFailedTitle: "\u4FEE\u6539\u5931\u8D25",
+  handOffTitle: "\u9700\u8981\u5728\u4F1A\u8BDD\u4E2D\u5BA1\u6279",
+  handOffMessage: (reason) => `${reason}
+
+\u8981\u628A\u8FD9\u6B21\u4FEE\u6539\u4EA4\u7ED9\u521B\u5EFA\u4F1A\u8BDD\u7684 Agent \u5417\uFF1F\u5B83\u4F1A\u5728\u90A3\u4E2A\u4F1A\u8BDD\u91CC\u8BF7\u4F60\u5BA1\u6279\u3002`,
+  handOffPromptTitle: "\u8981\u600E\u4E48\u6539\uFF1F",
+  handOffPromptHint: "\u63CF\u8FF0\u8981\u505A\u7684\u4FEE\u6539\uFF0C\u4F1A\u53D1\u5230\u521B\u5EFA\u4F1A\u8BDD\uFF0C\u7531 Agent \u5B8C\u6210\u5E76\u8BF7\u4F60\u5BA1\u6279",
+  handOffText: (id, name, change) => `\u66F4\u65B0\u81EA\u52A8\u5316\u4EFB\u52A1 ${id}\uFF08\u300C${name}\u300D\uFF09\uFF1A${change}`,
+  handOffSent: "\u5DF2\u4EA4\u7ED9\u521B\u5EFA\u4F1A\u8BDD\u7684 Agent",
+  noOwner: "\u8FD9\u4E2A\u4EFB\u52A1\u6CA1\u6709\u521B\u5EFA\u4F1A\u8BDD\uFF0C\u65E0\u6CD5\u4EA4\u7ED9 Agent",
   deleteTitle: "\u5220\u9664\u81EA\u52A8\u5316\u4EFB\u52A1",
   deleteMessage: (name, session) => `\u786E\u5B9A\u5220\u9664\u300C${name}\u300D\u5417\uFF1F
 \u521B\u5EFA\u4F1A\u8BDD\uFF1A${session}
@@ -353,11 +411,18 @@ var en = {
       ["Last output", "What the last run left behind: a shell's exit code and output, a script's logs, or why it paused."],
       ["Saved state", "Data a Code Mode script keeps for its next run."],
       ["Sends to", "The session the prompt goes to; shown only when it is not the creating session."],
-      ["Model", "The model a subagent automation asks for; without one, the subagent's own model applies."]
+      ["Model", "The model a subagent automation asks for; without one, the subagent's own model applies."],
+      ["Timeout", "How long one Code Mode or shell run may take before it is stopped and recorded as failed; without one, there is no limit."]
     ] },
     { title: "Run now", items: [
       ["n", "Runs an active timer once right away. It counts as a normal run and the next run time stays put. Paused or done automations and event watches cannot run now."],
-      ["", "It runs in the background, so the rest of the window stays usable; an error shows as a notice."]
+      ["", "It runs in the background, so the rest of the window stays usable; an error shows as a notice."],
+      ["", "If a run stays running and never ends, deleting the automation stops it."]
+    ] },
+    { title: "Edit", items: [
+      ["e", "Changes an automation in place, keeping its ID, run count and saved state (OpenCode 2.6+): its name, expiry and timer trigger, a prompt, shell command, script and its args, a timeout or a script's saved state."],
+      ["", "A run in progress finishes with the old settings; a paused automation stays paused; a done one runs again after a new trigger or expiry."],
+      ["", "Where permissions are set to ask, a command, script or subagent change is refused here, with nobody to approve it; an event watch's trigger and action change only in a session. Hand those to the agent in the creating session, which asks you there."]
     ] }
   ],
   automationID: "Automation ID",
@@ -426,6 +491,47 @@ var en = {
   runMessage: (name) => `Run \u201C${name}\u201D once now?
 It counts as a normal run; the next run time stays put.`,
   runFailedTitle: "Run now failed",
+  timeout: "Timeout",
+  noTimeout: "No limit",
+  edit: "Edit",
+  editTitle: (name) => `Edit \u201C${name}\u201D`,
+  editFields: {
+    name: "Name",
+    trigger: "Trigger",
+    prompt: "Prompt",
+    command: "Shell command",
+    code: "Script",
+    args: "Script args",
+    expires: "Expires",
+    timeout: "Timeout",
+    state: "Saved state"
+  },
+  argsHint: "JSON passed to every run as input.args; empty passes none",
+  editAgent: "Ask the agent\u2026",
+  editAgentHint: "What cannot change here, such as a subagent, an event watch or another kind of action",
+  approvalHint: "Needs approval; may need the agent",
+  triggerTypes: { at: "Once", every: "Interval", cron: "Cron" },
+  triggerHints: {
+    at: "A time such as 2027-01-02T09:00 (in the time zone) or in 10 minutes",
+    every: "An interval such as 30 minutes or 2 hours (prompts: at least 1 minute)",
+    cron: "A 5-field cron expression such as 0 9 * * 1-5"
+  },
+  tzHint: "An IANA time zone such as Asia/Shanghai; empty uses the configured default",
+  expiresHint: "Such as 2027-01-02T09:00 (in the automation's time zone) or in 8 hours; empty means no expiry",
+  timeoutHint: "Such as 10 minutes or 90 seconds; empty means no limit",
+  stateHint: "JSON; empty resets it to null",
+  invalidJson: "Not valid JSON",
+  updated: "Updated",
+  updateFailedTitle: "Update failed",
+  handOffTitle: "Needs approval in a session",
+  handOffMessage: (reason) => `${reason}
+
+Ask the agent in the creating session to make this change? It asks for your approval there.`,
+  handOffPromptTitle: "What should change?",
+  handOffPromptHint: "Describe the change; it goes to the creating session, where the agent makes it and asks for approval",
+  handOffText: (id, name, change) => `Update automation ${id} (\u201C${name}\u201D): ${change}`,
+  handOffSent: "Sent to the creating session's agent",
+  noOwner: "This automation has no creating session to hand it to",
   deleteTitle: "Delete automation",
   deleteMessage: (name, session) => `Delete \u201C${name}\u201D?
 Created in: ${session}
@@ -450,46 +556,6 @@ var LANGUAGE_NAMES = { zh: "\u7B80\u4F53\u4E2D\u6587", en: "English" };
 function words(language = "zh") {
   return language === "zh" ? zh : en;
 }
-
-// src/native/settings.ts
-var DEFAULT_SETTINGS = {
-  language: "zh",
-  refresh: 5,
-  scope: "current",
-  filter: "all",
-  sort: "created",
-  time: "relative"
-};
-var LANGUAGES = ["zh", "en"];
-var REFRESH_CHOICES = [5, 10, 30, 60, 0];
-var SCOPES = ["current", "all"];
-var FILTERS = ["all", "active", "paused", "done"];
-var SORTS = ["created", "next", "name"];
-var TIME_FORMATS = ["relative", "absolute"];
-var pick = (choices, value, fallback) => choices.includes(value) ? value : fallback;
-function normalizeSettings(value) {
-  return {
-    language: pick(LANGUAGES, value?.language, DEFAULT_SETTINGS.language),
-    refresh: pick(REFRESH_CHOICES, value?.refresh, DEFAULT_SETTINGS.refresh),
-    scope: pick(SCOPES, value?.scope, DEFAULT_SETTINGS.scope),
-    filter: pick(FILTERS, value?.filter, DEFAULT_SETTINGS.filter),
-    sort: pick(SORTS, value?.sort, DEFAULT_SETTINGS.sort),
-    time: pick(TIME_FORMATS, value?.time, DEFAULT_SETTINGS.time)
-  };
-}
-
-// src/native/window.tsx
-import { createTextNode as _$createTextNode } from "@opentui/solid";
-import { use as _$use } from "@opentui/solid";
-import { createComponent as _$createComponent } from "@opentui/solid";
-import { insertNode as _$insertNode } from "@opentui/solid";
-import { effect as _$effect } from "@opentui/solid";
-import { insert as _$insert } from "@opentui/solid";
-import { memo as _$memo } from "@opentui/solid";
-import { setProp as _$setProp } from "@opentui/solid";
-import { createElement as _$createElement } from "@opentui/solid";
-import { useTerminalDimensions } from "@opentui/solid";
-import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 
 // src/native/format.ts
 var STATUS_GLYPHS = { active: "\u25CF", paused: "\u2016", done: "\u2713" };
@@ -573,7 +639,266 @@ function nextLabel(row, now = Date.now(), language = "zh", format = "relative") 
   return row.trigger?.type === "event" ? text.onEvent : "\u2014";
 }
 
+// src/native/edit.ts
+var TRIGGER_TYPES = ["at", "every", "cron"];
+var SHORT = 32;
+var short = (value) => {
+  const line = value.replace(/\s+/g, " ").trim();
+  return line.length > SHORT ? `${line.slice(0, SHORT - 1)}\u2026` : line;
+};
+var instant = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+var triggerValue = (trigger) => trigger.type === "at" ? trigger.at : trigger.type === "every" ? trigger.every : trigger.cron;
+var messageOf = (error) => error instanceof Error ? error.message : String(error);
+function current(row, field, language) {
+  const text = words(language);
+  switch (field) {
+    case "name":
+      return short(row.name);
+    case "trigger":
+      return row.trigger.type === "event" ? "" : `${text.triggerTypes[row.trigger.type]} ${short(triggerValue(row.trigger))}`;
+    case "prompt":
+      return row.action.type === "prompt" ? short(row.action.prompt) : "";
+    case "command":
+      return row.action.type === "shell" ? short(row.action.command) : "";
+    case "code":
+      return row.action.type === "code" ? short(row.action.code) : "";
+    case "args":
+      return row.action.type === "code" ? short(JSON.stringify(row.action.args ?? null)) : "";
+    case "expires":
+      return row.expires !== undefined ? clockTime(row.expires, Date.now(), language) : text.unlimited;
+    case "timeout":
+      return row.timeout ?? text.noTimeout;
+    case "state":
+      return short(JSON.stringify(row.state ?? null));
+  }
+}
+async function ask(host, row, field) {
+  const text = words(host.language());
+  const optional = async (title, description, value) => {
+    const answer = await host.prompt({ title, description, value: value ?? "" });
+    if (answer === undefined)
+      return;
+    const next = answer.trim();
+    if (!next)
+      return value === undefined ? undefined : false;
+    return next === value ? undefined : next;
+  };
+  switch (field) {
+    case "name": {
+      const name = (await host.prompt({ title: text.editFields.name, value: row.name }))?.trim();
+      return name && name !== row.name ? { name } : undefined;
+    }
+    case "trigger": {
+      if (row.trigger.type === "event")
+        return;
+      const type = await host.select({
+        title: text.editFields.trigger,
+        current: row.trigger.type,
+        options: TRIGGER_TYPES.map((value) => ({ value, title: text.triggerTypes[value], description: text.triggerHints[value] }))
+      });
+      if (!type)
+        return;
+      const value = (await host.prompt({
+        title: text.triggerTypes[type],
+        description: text.triggerHints[type],
+        value: row.trigger.type === type ? triggerValue(row.trigger) : ""
+      }))?.trim();
+      if (!value)
+        return;
+      const answer = await host.prompt({ title: text.timeZone, description: text.tzHint, value: row.trigger.tz ?? row.tz });
+      if (answer === undefined)
+        return;
+      const zone = answer.trim();
+      const tz = zone && !(row.trigger.tz === undefined && zone === row.tz) ? zone : undefined;
+      const trigger = { type, [type]: value, ...tz ? { tz } : {} };
+      const same = row.trigger.type === type && triggerValue(row.trigger) === value && row.trigger.tz === tz;
+      return same ? undefined : { trigger };
+    }
+    case "prompt": {
+      if (row.action.type !== "prompt")
+        return;
+      const prompt = await host.prompt({ title: text.editFields.prompt, value: row.action.prompt });
+      return prompt?.trim() && prompt !== row.action.prompt ? { action: { ...row.action, prompt } } : undefined;
+    }
+    case "command": {
+      if (row.action.type !== "shell")
+        return;
+      const command = (await host.prompt({ title: text.editFields.command, value: row.action.command }))?.trim();
+      return command && command !== row.action.command ? { action: { type: "shell", command } } : undefined;
+    }
+    case "code": {
+      if (row.action.type !== "code")
+        return;
+      const code = await host.prompt({ title: text.editFields.code, value: row.action.code });
+      return code?.trim() && code !== row.action.code ? { action: { ...row.action, code } } : undefined;
+    }
+    case "args": {
+      if (row.action.type !== "code")
+        return;
+      const action = row.action;
+      const args = await json(host, text.editFields.args, text.argsHint, action.args);
+      return args === undefined ? undefined : { action: { type: "code", code: action.code, ...args.value === null ? {} : { args: args.value } } };
+    }
+    case "expires": {
+      const expires = await optional(text.editFields.expires, text.expiresHint, row.expires === undefined ? undefined : instant(row.expires));
+      return expires === undefined ? undefined : { expires };
+    }
+    case "timeout": {
+      const timeout = await optional(text.editFields.timeout, text.timeoutHint, row.timeout);
+      return timeout === undefined ? undefined : { timeout };
+    }
+    case "state": {
+      const state = await json(host, text.editFields.state, text.stateHint, row.state);
+      return state === undefined ? undefined : { state: state.value };
+    }
+  }
+}
+async function json(host, title, description, value) {
+  const text = words(host.language());
+  const before = JSON.stringify(value ?? null, null, 2);
+  const answer = await host.prompt({ title, description, value: before });
+  if (answer === undefined || answer.trim() === before)
+    return;
+  if (!answer.trim())
+    return value === undefined || value === null ? undefined : { value: null };
+  try {
+    return { value: JSON.parse(answer) };
+  } catch {
+    host.toast({ variant: "error", title: text.updateFailedTitle, message: text.invalidJson });
+    return;
+  }
+}
+async function handOff(host, row, change) {
+  const text = words(host.language());
+  if (!host.askAgent || !row.sessionID) {
+    host.toast({ variant: "warning", message: text.noOwner });
+    return false;
+  }
+  try {
+    await host.askAgent(row.sessionID, text.handOffText(row.id, row.name || row.id, change));
+  } catch (error) {
+    host.toast({ variant: "error", title: text.updateFailedTitle, message: messageOf(error) });
+    return false;
+  }
+  host.toast({ variant: "success", message: text.handOffSent });
+  host.openSession(row.sessionID);
+  return true;
+}
+async function editAutomation(host, initial) {
+  let row = initial;
+  let last;
+  for (;; ) {
+    const language = host.language();
+    const text = words(language);
+    const canHandOff = !!host.askAgent && !!row.sessionID;
+    const choice = await host.select({
+      title: text.editTitle(row.name || row.id),
+      current: last,
+      options: [
+        ...editableFields(row).map((field) => ({
+          value: field,
+          title: text.editFields[field],
+          footer: current(row, field, language),
+          ...needsApproval(row, field) ? { description: text.approvalHint } : {}
+        })),
+        ...canHandOff ? [{ value: "agent", title: text.editAgent, description: text.editAgentHint }] : []
+      ]
+    });
+    if (!choice)
+      return;
+    last = choice;
+    if (choice === "agent") {
+      const request = (await host.prompt({ title: text.handOffPromptTitle, description: text.handOffPromptHint }))?.trim();
+      if (request && await handOff(host, row, request))
+        return;
+      continue;
+    }
+    const changes = await ask(host, row, choice);
+    if (!changes)
+      continue;
+    try {
+      row = await host.update(row.id, changes);
+    } catch (error) {
+      if (canHandOff && wantsApproval(error)) {
+        const confirmed = await host.confirm({ title: text.handOffTitle, message: text.handOffMessage(messageOf(error)) });
+        if (confirmed && await handOff(host, row, JSON.stringify(changes)))
+          return;
+      } else
+        host.toast({ variant: "error", title: text.updateFailedTitle, message: messageOf(error) });
+      continue;
+    }
+    host.toast({ variant: "success", message: `${text.updated}: ${text.editFields[choice]}` });
+    await host.changed();
+  }
+}
+
+// src/native/room.ts
+var MIN_ROOM = 12;
+function composerRoom(box) {
+  let branch = box;
+  for (let column = box.parent;column; branch = column, column = column.parent) {
+    const rows = column.getChildren();
+    const messages = rows[0];
+    if (!messages || messages === branch)
+      continue;
+    if (!messages.getChildren().some((item) => ("scrollChildIntoView" in item)))
+      continue;
+    const otherRows = rows.reduce((total, row) => row === branch || row === messages ? total : total + row.height, 0);
+    const besideBox = branch.height - box.height;
+    return Math.max(MIN_ROOM, column.height - 1 - otherRows - besideBox);
+  }
+  return;
+}
+
+// src/native/snapshot.ts
+function retainUnchangedRows(previous, next) {
+  const byID = new Map(previous.map((row) => [row.id, row]));
+  const result = next.map((row) => {
+    const old = byID.get(row.id);
+    return old && JSON.stringify(old) === JSON.stringify(row) ? old : row;
+  });
+  return result.length === previous.length && result.every((row, index) => row === previous[index]) ? previous : result;
+}
+
+// src/native/settings.ts
+var DEFAULT_SETTINGS = {
+  language: "zh",
+  refresh: 5,
+  scope: "current",
+  filter: "all",
+  sort: "created",
+  time: "relative"
+};
+var LANGUAGES = ["zh", "en"];
+var REFRESH_CHOICES = [5, 10, 30, 60, 0];
+var SCOPES = ["current", "all"];
+var FILTERS = ["all", "active", "paused", "done"];
+var SORTS = ["created", "next", "name"];
+var TIME_FORMATS = ["relative", "absolute"];
+var pick = (choices, value, fallback) => choices.includes(value) ? value : fallback;
+function normalizeSettings(value) {
+  return {
+    language: pick(LANGUAGES, value?.language, DEFAULT_SETTINGS.language),
+    refresh: pick(REFRESH_CHOICES, value?.refresh, DEFAULT_SETTINGS.refresh),
+    scope: pick(SCOPES, value?.scope, DEFAULT_SETTINGS.scope),
+    filter: pick(FILTERS, value?.filter, DEFAULT_SETTINGS.filter),
+    sort: pick(SORTS, value?.sort, DEFAULT_SETTINGS.sort),
+    time: pick(TIME_FORMATS, value?.time, DEFAULT_SETTINGS.time)
+  };
+}
+
 // src/native/window.tsx
+import { createTextNode as _$createTextNode } from "@opentui/solid";
+import { use as _$use } from "@opentui/solid";
+import { createComponent as _$createComponent } from "@opentui/solid";
+import { insertNode as _$insertNode } from "@opentui/solid";
+import { effect as _$effect } from "@opentui/solid";
+import { insert as _$insert } from "@opentui/solid";
+import { memo as _$memo } from "@opentui/solid";
+import { setProp as _$setProp } from "@opentui/solid";
+import { createElement as _$createElement } from "@opentui/solid";
+import { useTerminalDimensions } from "@opentui/solid";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 var RAIL_WIDTH = 16;
 var WIDE2 = 110;
 var NEXT_WIDTH = {
@@ -752,6 +1077,11 @@ function AutomationWindow(props) {
     if (row && targetSessionID(row))
       invoke(() => props.openSession(row));
   };
+  const edit = () => {
+    const row = selected();
+    if (row && props.edit)
+      invoke(() => props.edit(row));
+  };
   const settings = () => {
     if (props.openSettings)
       invoke(() => props.openSettings());
@@ -805,6 +1135,9 @@ function AutomationWindow(props) {
   }, {
     key: "n",
     run: runNow
+  }, {
+    key: "e",
+    run: edit
   }, {
     key: "d",
     run: remove
@@ -980,6 +1313,9 @@ function AutomationWindow(props) {
     }] : [], ...runnable(row) ? [{
       key: "n",
       label: text().runNow
+    }] : [], ...row && props.edit ? [{
+      key: "e",
+      label: text().edit
     }] : [], ...row ? [{
       key: "d",
       label: text().remove
@@ -1377,6 +1713,21 @@ function AutomationWindow(props) {
           return _$memo(() => row().expires !== undefined)() ? clockTime(row().expires, now(), language()) : text().unlimited;
         }
       }), _el$41);
+      _$insert(_el$33, _$createComponent(Show, {
+        get when() {
+          return action().type !== "prompt";
+        },
+        get children() {
+          return _$createComponent(Field, {
+            get label() {
+              return text().timeout;
+            },
+            get children() {
+              return row().timeout ?? text().noTimeout;
+            }
+          });
+        }
+      }), _el$41);
       _$insert(_el$33, _$createComponent(Field, {
         get label() {
           return text().runs;
@@ -1566,6 +1917,23 @@ function AutomationWindow(props) {
               return theme().success;
             },
             run: runNow
+          });
+        }
+      }), null);
+      _$insert(_el$52, _$createComponent(Show, {
+        get when() {
+          return props.edit;
+        },
+        get children() {
+          return _$createComponent(Button, {
+            hotkey: "e",
+            get label() {
+              return text().edit;
+            },
+            get color() {
+              return theme().accent;
+            },
+            run: edit
           });
         }
       }), null);
@@ -1945,6 +2313,8 @@ function AutomationWindow(props) {
 // src/native/tui.tsx
 var id = "opencode-scheduler";
 var RUNNING_REFRESH_MS = 2000;
+var RUNNING_FAST_FOR_MS = 2 * 60000;
+var RUNNING_SLOW_REFRESH_MS = 15000;
 var tui_default = Plugin.define({
   id,
   setup(context) {
@@ -2127,14 +2497,21 @@ var tui_default = Plugin.define({
         }, seconds * 1000);
         onCleanup2(() => clearInterval(interval));
       });
+      const anyRunning = createMemo2(() => rows().some((row) => row.running) || launching().size > 0);
       createEffect2(() => {
-        if (!rows().some((row) => row.running) && !launching().size)
+        if (!anyRunning())
           return;
-        const interval = setInterval(() => {
-          if (!refreshing)
-            refresh(true);
-        }, RUNNING_REFRESH_MS);
-        onCleanup2(() => clearInterval(interval));
+        const since = Date.now();
+        let timer;
+        const next = () => {
+          timer = setTimeout(() => {
+            if (!refreshing)
+              refresh(true);
+            next();
+          }, Date.now() - since < RUNNING_FAST_FOR_MS ? RUNNING_REFRESH_MS : RUNNING_SLOW_REFRESH_MS);
+        };
+        next();
+        onCleanup2(() => clearTimeout(timer));
       });
       const measure = () => {
         if (!box || box.isDestroyed)
@@ -2232,6 +2609,31 @@ var tui_default = Plugin.define({
             await api.remove(row.id);
             await refresh();
           }
+        },
+        get edit() {
+          return api.canUpdate ? async (row) => {
+            await editAutomation({
+              language,
+              select: (options) => context.ui.dialog.select(options),
+              prompt: (options) => context.ui.dialog.prompt(options),
+              confirm: (options) => context.ui.dialog.confirm(options),
+              toast: (options) => context.ui.toast.show(options),
+              update: (id, changes) => api.update(id, changes),
+              ...api.canAskAgent ? {
+                askAgent: (owner, request) => api.askAgent(owner, request)
+              } : {},
+              changed: () => disposed ? undefined : refresh(true),
+              openSession: (owner) => {
+                if (owner !== sessionID)
+                  context.ui.router.navigate({
+                    type: "session",
+                    sessionID: owner
+                  });
+              }
+            }, row);
+            if (!disposed && box && !box.isDestroyed)
+              box.focus();
+          } : undefined;
         },
         openSession: (row) => {
           const target = targetSessionID(row);

@@ -355,6 +355,34 @@ describe("automation window", () => {
       expect(m.calls).toContain("run:sub")
     } finally { m.app.renderer.destroy() }
   })
+  test("edits with e only when the host can, and shows a script or command's timeout", async () => {
+    const shell: AutomationRow = { ...row("shell"), action: { type: "shell", command: "make" }, timeout: "10 minutes" }
+    const code: AutomationRow = { ...row("code"), action: { type: "code", code: "return" } }
+    const without = await mount([shell])
+    try {
+      expect(without.app.captureCharFrame()).not.toContain("e 编辑")
+      await without.key("e")
+      expect(without.calls).toEqual([])
+      expect(without.app.captureCharFrame()).toMatch(/超时\s+10 minutes/)
+    } finally { without.app.renderer.destroy() }
+    const calls: string[] = []
+    const app = await testRender(() => <AutomationWindow rows={() => [code, row("prompt")]} loading={() => false} error={() => undefined}
+      currentSessionID={() => "session-1"} theme={() => theme} edit={(item) => { calls.push(`edit:${item.id}`) }}
+      refresh={() => {}} pause={() => {}} resume={() => {}} remove={() => {}} openSession={() => {}} close={() => {}} />, { width: 150, height: 44 })
+    try {
+      await app.flush()
+      expect(app.captureCharFrame()).toContain("e 编辑")
+      expect(app.captureCharFrame()).toMatch(/超时\s+不限时/)
+      app.mockInput.pressKey("e")
+      await new Promise((resolve) => setTimeout(resolve, 35))
+      expect(calls).toEqual(["edit:code"])
+      // A prompt has no timeout to show.
+      app.mockInput.pressKey("j")
+      await new Promise((resolve) => setTimeout(resolve, 35))
+      await app.flush()
+      expect(app.captureCharFrame()).not.toContain("不限时")
+    } finally { app.renderer.destroy() }
+  })
   test("a run now still in flight shows as running and is not offered again", async () => {
     const [launching, setLaunching] = createSignal<ReadonlySet<string>>(new Set(["a"]))
     const calls: string[] = []

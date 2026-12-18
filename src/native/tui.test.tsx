@@ -211,6 +211,73 @@ describe("V2 native TUI host integration", () => {
       expect(app.captureCharFrame()).not.toContain("执行中")
     } finally { app.renderer.destroy(); if (typeof cleanup === "function") await cleanup() }
   })
+  test("e edits in place through update when the host has it, then refreshes", async () => {
+    const h = host({ type: "session", sessionID: "ses_test" })
+    const sent: unknown[] = []
+    const automation = h.context.client.experimental.automation as Record<string, unknown>
+    automation.update = async (input: unknown) => {
+      sent.push(input)
+      return { id: "aut_test", sessionID: "ses_test", name: "新名字", action: { type: "prompt", prompt: "提醒喝水", to: { session: "ses_test" } }, trigger: { type: "at", at: "in 5 minutes" }, tz: "Asia/Shanghai", directory: "/work", status: "active", runCount: 0 }
+    }
+    ;(h.context.ui.dialog as unknown as Record<string, unknown>).prompt = async () => "新名字"
+    h.answers.push("name", undefined)
+    const cleanup = await plugin.setup(h.context)
+    const app = await testRender(() => h.state.slot!.render({ sessionID: "ses_test" }) as never, { width: 120, height: 30 })
+    try {
+      await h.layers[0]!.commands![0]!.run()
+      await settle(app)
+      expect(app.captureCharFrame()).toContain("e 编辑")
+      const reads = h.reads.length
+      await h.layers.at(-1)!.commands!.find((item) => item.bind === "e")!.run()
+      await settle(app)
+      expect(h.selects[0]!.title).toBe("编辑「原生提醒」")
+      expect(sent).toEqual([{ automationID: "aut_test", name: "新名字" }])
+      expect(h.toasts).toEqual([expect.objectContaining({ variant: "success" })])
+      expect(h.reads.length).toBeGreaterThan(reads)
+    } finally { app.renderer.destroy(); if (typeof cleanup === "function") await cleanup() }
+  })
+  test("follows a running automation every 2 seconds, then less often once it has run for minutes", async () => {
+    const h = host({ type: "session", sessionID: "ses_test" })
+    const list = h.context.client.experimental.automation.list
+    h.context.client.experimental.automation.list = (async (...args: Parameters<typeof list>) =>
+      (await list(...args)).map((row) => ({ ...row, running: true }))) as typeof list
+    const scheduled: { delay: number; run: () => void }[] = []
+    const originalTimeout = globalThis.setTimeout
+    const timer = spyOn(globalThis, "setTimeout").mockImplementation(((callback: () => void, delay?: number) => {
+      if (delay === 2_000 || delay === 15_000) { scheduled.push({ delay, run: callback }); return 0 as never }
+      return originalTimeout(callback, delay)
+    }) as typeof setTimeout)
+    const realNow = Date.now
+    let shift = 0
+    const clock = spyOn(Date, "now").mockImplementation(() => realNow() + shift)
+    const cleanup = await plugin.setup(h.context)
+    const app = await testRender(() => h.state.slot!.render({ sessionID: "ses_test" }) as never, { width: 120, height: 30 })
+    try {
+      await h.layers[0]!.commands![0]!.run()
+      await settle(app)
+      expect(scheduled.map((item) => item.delay)).toEqual([2_000])
+      scheduled[0]!.run()
+      expect(scheduled.at(-1)!.delay).toBe(2_000)
+      shift = 3 * 60_000
+      scheduled.at(-1)!.run()
+      expect(scheduled.at(-1)!.delay).toBe(15_000)
+    } finally {
+      timer.mockRestore()
+      clock.mockRestore()
+      app.renderer.destroy()
+      if (typeof cleanup === "function") await cleanup()
+    }
+  })
+  test("without update (OpenCode before 2.6) there is no edit shortcut", async () => {
+    const h = host({ type: "session", sessionID: "ses_test" })
+    const cleanup = await plugin.setup(h.context)
+    const app = await testRender(() => h.state.slot!.render({ sessionID: "ses_test" }) as never, { width: 120, height: 30 })
+    try {
+      await h.layers[0]!.commands![0]!.run()
+      await settle(app)
+      expect(app.captureCharFrame()).not.toContain("e 编辑")
+    } finally { app.renderer.destroy(); if (typeof cleanup === "function") await cleanup() }
+  })
   test("defaults to Chinese whatever the machine time zone is", async () => {
     const h = host({ type: "session", sessionID: "ses_test" })
     const original = Intl.DateTimeFormat.prototype.resolvedOptions

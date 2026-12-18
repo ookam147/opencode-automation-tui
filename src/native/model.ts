@@ -75,6 +75,53 @@ export function canRunNow(row: Pick<Automation, "status" | "trigger" | "running"
   return row.status === "active" && row.trigger.type !== "event" && !row.running
 }
 
+/** A timer trigger, the only kind an update over HTTP may set. */
+export type TimerTrigger = Exclude<AutomationTrigger, { type: "event" }>
+
+/** Fields of `experimental.automation.update` (OpenCode 2.6+); `false` removes, `state: null` resets. */
+export type AutomationChanges = {
+  name?: string
+  trigger?: TimerTrigger
+  action?: AutomationAction
+  expires?: string | false
+  timeout?: string | false
+  state?: unknown
+}
+
+export type EditField = "name" | "trigger" | "prompt" | "command" | "code" | "args" | "expires" | "timeout" | "state"
+
+/**
+ * What the window offers to edit in place. An update over HTTP runs unattended: what OpenCode approves again passes
+ * only where config already allows it, and an event watch's trigger or action never changes there.
+ */
+export function editableFields(row: Pick<Automation, "trigger" | "action">): EditField[] {
+  const timer = row.trigger.type !== "event"
+  const kind = row.action.type
+  return [
+    "name",
+    ...(timer ? ["trigger" as const] : []),
+    ...(timer && kind === "prompt" ? ["prompt" as const] : []),
+    ...(timer && kind === "shell" ? ["command" as const] : []),
+    ...(timer && kind === "code" ? ["code" as const, "args" as const] : []),
+    "expires",
+    ...(kind !== "prompt" ? ["timeout" as const] : []),
+    ...(kind === "code" ? ["state" as const] : []),
+  ]
+}
+
+/** Edits OpenCode authorizes again: a shell or code action or schedule, or a subagent's prompt. They may need the agent. */
+export function needsApproval(row: Pick<Automation, "action">, field: EditField) {
+  if (field === "trigger") return row.action.type !== "prompt"
+  if (field === "command" || field === "code" || field === "args") return true
+  return field === "prompt" && row.action.type === "prompt" && !!row.action.to.subagent
+}
+
+/** Whether OpenCode refused an update for want of an approval only a tool call in the owning session can give. */
+export function wantsApproval(error: unknown) {
+  if (!(error instanceof Error)) return false
+  return error.name === "ForbiddenError" || /needs approval|tool call in a local session|owning session/i.test(error.message)
+}
+
 /** Whether an automation concerns a session: created there, or prompting it. */
 export function belongsTo(row: Automation, sessionID: string | undefined) {
   return !!sessionID && (row.sessionID === sessionID || targetSessionID(row) === sessionID)

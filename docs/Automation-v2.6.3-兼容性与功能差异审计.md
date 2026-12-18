@@ -143,6 +143,11 @@
 | MCP Event 的 trigger 或 action | 是，而且必须有 `invocation` | ❌ 固定返回 400：`Create or update an event automation from a tool call in a local session` | `#L1478-L1482`；接口说明原文 `protocol/src/groups/automation.ts#L66` |
 | MCP Event 的 name/expires/state（code 动作还包括 timeout） | 否 | ✅ | `#L1504-L1506` |
 
+> **实测修正（P1 阶段，隔离的 OpenCode 2.6.3 实例，临时 HOME 和数据目录，不涉及真实数据）**：上表中"❌ 大多数情况返回 403"的判断过于保守。
+> - **默认权限**（没有配置 `permission`，也就是你本机的现状）：通过 HTTP 修改 Shell 命令、Shell/Code 的触发器、Code 内容和参数、timeout、State，**全部成功**。
+> - 在目录配置里加上 `{"permission":{"shell":"ask","execute":"ask"}}` 后，Code 修改返回 `ForbiddenError: Permission execute needs approval, and nobody is present to give it`，创建 Shell 任务返回 `ForbiddenError: Permission denied: shell`。
+> - 结论：授权边界只在权限为 `ask` 时才会触发。插件因此直接开放了命令、脚本、参数的编辑，遇到拒绝时再交给 Agent 处理。MCP Event 的触发器和动作仍然一律只能在会话内修改，这一点不受权限影响。
+>
 > 结论：插件实现编辑时**不能**承诺"所有字段都能改"。改不了的部分应该给出明确提示，并引导用户回到所属会话，让 Agent 调用 `automation.update` 完成。这和官方接口说明里"Updating an MCP event watch requires the automation_update tool in a local session"的口径一致。
 
 ### 3.5 依赖版本
@@ -377,6 +382,15 @@
 - 模型：`src/native/model.ts` 新增 `timeout`，修正注释。
 - 依赖：devDependencies 升到 `@opencode/*@2.6.3`、`@opentui/*@0.9.18`；peer 不变。重新生成 lock 文件时，`bun` 在 `^1.3.14` 范围内升到 1.4.5。
 - 验证：`tsc --noEmit` 0 错误；`bun test` 73/73 通过（新增 3 个用例；把 `tui.tsx` 换回旧实现后，新增用例会失败）；`build` 和 `check:exports` 通过。
+
+### P1（已完成）
+- 原地编辑：`src/native/edit.ts`（`editAutomation` 对话框流程）、`src/native/client.ts`（`update`/`canUpdate`、`askAgent`/`canAskAgent`）、`src/native/model.ts`（`editableFields`、`needsApproval`、`wantsApproval`）、`src/native/window.tsx`（`e` 键、编辑按钮、超时字段）、`src/native/tui.tsx`（接线）。
+  - 可改：名称、触发器与时区、提示词、Shell 命令、脚本与参数、截止时间、超时、State。
+  - 权限为 `ask` 时被拒绝的修改，会在确认后通过 `session.command({ name: "automation" })` 交给创建会话的 Agent。
+  - 没有 `update` 的宿主（2.6 以前）不显示编辑入口。
+- running 快速轮询退避：持续 2 分钟后，刷新间隔从 2 秒放宽到 15 秒。
+- 帮助、README、CHANGELOG 已同步。
+- 验证：`tsc` 0 错误；`bun test` 96/96 通过；在隔离的 2.6.3 实例上实测 update 的各个字段，`false`/`null` 语义、`ask` 权限下的拒绝和 `wantsApproval` 识别，以及完整的 `editAutomation` 流程（ID、所属会话、runCount 都保留）。
 
 ## 附录 A：本次没有验证的事项
 

@@ -86,6 +86,7 @@ A prompt uses the target session's current model. A subagent automation may name
 | Sends to | Shown only when a prompt goes to a session other than the one that created it |
 | Last output | A shell's exit code and output, a script's logs, or why it paused |
 | Saved state | Data a Code Mode script keeps for its next run |
+| Timeout | How long one Code Mode or shell run may take before it is recorded as failed; “No limit” when unset (OpenCode 2.6+) |
 | Created in | The session and directory it was created in |
 
 OpenCode keeps only the **last** run's result, not a per-run history, so “Runs” counts woken and quiet runs together. To track them, count in a Code Mode script's `state`, e.g. `wakes + 1` whenever it returns `send`.
@@ -101,7 +102,8 @@ OpenCode keeps only the **last** run's result, not a per-run history, so “Runs
 | `r` | Refresh now |
 | `p` | Pause / resume |
 | `n` | Run now (asks first; active timers only — not paused, done or event watches; the next run time stays put). It runs in the background, so the window stays usable |
-| `d` | Delete (asks first; deletes the automation only, not its session or messages) |
+| `e` | Edit in place (OpenCode 2.6+, see below) |
+| `d` | Delete (asks first; deletes the automation only, not its session or messages). It also stops a run stuck as running |
 | `o` | Open the session the prompt goes to; for subagent, code and shell automations, the creating session |
 | `c` | Settings |
 | `h` | Help (`h` or `Esc` returns) |
@@ -109,6 +111,25 @@ OpenCode keeps only the **last** run's result, not a per-run history, so “Runs
 | `Esc` | Close (clears the search first) |
 
 “Current session” includes automations created in it and those whose prompt is sent to it.
+
+## Editing
+
+`e` opens a list of what can change: pick one, enter the new value, and the list comes back until `Esc`. Edits go through OpenCode's `experimental.automation.update` (OpenCode 2.6+; earlier versions show no `e`), which keeps the automation's ID, run count and saved state instead of deleting and recreating it.
+
+| Field | For | Notes |
+|---|---|---|
+| Name | All | |
+| Trigger | Timers | Once / interval / cron, and the time zone (empty uses the configured default) |
+| Prompt | Prompt and subagent automations | The target session or subagent stays |
+| Shell command | Shell | |
+| Script / script args | Code Mode | Args are JSON passed to every run as `input.args`; empty passes none |
+| Expires | All | Such as `2027-01-02T09:00` or `in 8 hours`; empty means no expiry |
+| Timeout | Code Mode, shell | Such as `10 minutes`; empty means no limit |
+| Saved state | Code Mode | JSON; empty resets it to `null` |
+
+A run in progress finishes with the old settings; a paused automation stays paused; a done one runs again after a new trigger or expiry.
+
+OpenCode checks permissions again when a shell command, a script, a shell or Code Mode trigger, or a subagent's prompt changes. With default permissions the edit saves right away; where permissions are set to `ask`, nobody is present here to approve it, so OpenCode refuses. The plugin then offers to hand the change to the agent in the creating session: it sends an `/automation` request there, and the agent makes the change and asks for your approval. For what cannot change here, such as an event watch's trigger or action, a subagent or another kind of action, choose “Ask the agent…” in the list and describe the change.
 
 ## Settings
 

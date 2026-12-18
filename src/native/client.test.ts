@@ -26,6 +26,34 @@ function fake(rows: Info[] = [automation()]) {
   return { source, calls, looked, adapter }
 }
 
+describe("in-place edits", () => {
+  test("update sends the changes as given, where false removes and null resets", async () => {
+    const { source, adapter } = fake()
+    const sent: unknown[] = []
+    source.experimental.automation.update = async (input) => { sent.push(input); return { ...automation(input.automationID), timeout: "10 minutes" } }
+    const edited = createAutomationClient(source)
+    expect(adapter.canUpdate).toBe(false)
+    expect(edited.canUpdate).toBe(true)
+    expect(await edited.update("aut_1", { expires: false, timeout: "10 minutes", state: null })).toMatchObject({ id: "aut_1", timeout: "10 minutes" })
+    expect(sent).toEqual([{ automationID: "aut_1", expires: false, timeout: "10 minutes", state: null }])
+  })
+  test("without update (OpenCode before 2.6) editing is refused, not emulated", async () => {
+    const { adapter, calls } = fake()
+    await expect(adapter.update("aut_1", { name: "x" })).rejects.toThrow("OpenCode 2.6")
+    expect(calls).toEqual([])
+  })
+  test("hands a change to the agent through the /automation command of the given session", async () => {
+    const { source } = fake()
+    const commands: unknown[] = []
+    source.session = { command: (async (input: unknown) => { commands.push(input) }) as never }
+    const adapter = createAutomationClient(source)
+    expect(adapter.canAskAgent).toBe(true)
+    await adapter.askAgent("ses_1", "Update automation aut_1: shell command")
+    expect(commands).toEqual([{ sessionID: "ses_1", name: "automation", text: "Update automation aut_1: shell command" }])
+    expect(createAutomationClient(fake().source).canAskAgent).toBe(false)
+  })
+})
+
 describe("automation adapter", () => {
   test("lists every automation in one unfiltered request and preserves millisecond timestamps", async () => {
     const { adapter, calls } = fake()

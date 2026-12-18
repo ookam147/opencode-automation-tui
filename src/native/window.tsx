@@ -33,6 +33,8 @@ export type AutomationWindowProps = {
   /** Automations whose Run now is still in flight: shown as running, and not offered to run again. */
   launching?: Accessor<ReadonlySet<string>>
   remove(row: AutomationRow): void | Promise<void>
+  /** Edits in place (OpenCode 2.6+); the shortcut is hidden without it. */
+  edit?(row: AutomationRow): void | Promise<void>
   openSession(row: AutomationRow): void | Promise<void>
   close(): void | Promise<void>
   /** Rows the window may take; it fills its parent when omitted. */
@@ -179,6 +181,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
     !!row && !!props.runNow && canRunNow({ ...row, running: isRunning(row) })
   const runNow = () => { const row = selected(); if (runnable(row)) void invoke(() => props.runNow!(row)) }
   const open = () => { const row = selected(); if (row && targetSessionID(row)) void invoke(() => props.openSession(row)) }
+  const edit = () => { const row = selected(); if (row && props.edit) void invoke(() => props.edit!(row)) }
   const settings = () => { if (props.openSettings) void invoke(() => props.openSettings!()) }
   const [helping, setHelping] = createSignal(false)
   const toggleHelp = () => { setHelping(!helping()); detail?.scrollTo(0) }
@@ -191,7 +194,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
     { key: "s", run: () => setScope(scope() === "all" ? "current" : "all") },
     { key: "escape", run: escape },
     { key: "r", run: () => { void invoke(props.refresh) } }, { key: "p", run: toggle },
-    { key: "n", run: runNow }, { key: "d", run: remove }, { key: "o", run: open }, { key: "c", run: settings }, { key: "h", run: toggleHelp },
+    { key: "n", run: runNow }, { key: "e", run: edit }, { key: "d", run: remove }, { key: "o", run: open }, { key: "c", run: settings }, { key: "h", run: toggleHelp },
     { key: "pageup", run: () => detail?.scrollBy(-Math.max(1, detail.height - 1)) },
     { key: "pagedown", run: () => detail?.scrollBy(Math.max(1, detail.height - 1)) },
   ].map((action) => ({ ...action, run: () => { if (!searching()) action.run() } }))
@@ -252,6 +255,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
       { key: "r", label: text().refresh },
       ...(row?.status === "active" ? [{ key: "p", label: text().pause }] : row?.status === "paused" ? [{ key: "p", label: text().resume }] : []),
       ...(runnable(row) ? [{ key: "n", label: text().runNow }] : []),
+      ...(row && props.edit ? [{ key: "e", label: text().edit }] : []),
       ...(row ? [{ key: "d", label: text().remove }] : []),
       ...(row && targetSessionID(row) ? [{ key: "o", label: text().openSession }] : []),
       ...(props.openSettings ? [{ key: "c", label: text().settings }] : []),
@@ -382,6 +386,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
       <Show when={eventArgs()}>{(args) => <Field label={text().eventArgs}>{args()}</Field>}</Show>
       <Field label={text().timeZone}>{row().tz}</Field>
       <Field label={text().ends}>{row().expires !== undefined ? clockTime(row().expires, now(), language()) : text().unlimited}</Field>
+      <Show when={action().type !== "prompt"}><Field label={text().timeout}>{row().timeout ?? text().noTimeout}</Field></Show>
       <Field label={text().runs}>{text().runCount(row().runCount)}</Field>
       <Field label={text().last} color={row().lastOutcome === "failed" ? theme().error : undefined}>
         {row().lastRunAt !== undefined
@@ -427,6 +432,7 @@ export function AutomationWindow(props: AutomationWindowProps) {
           <Button hotkey="p" label={row().status === "active" ? text().pause : text().resume} color={theme().warning} run={toggle} />
         </Show>
         <Show when={runnable(row())}><Button hotkey="n" label={text().runNow} color={theme().success} run={runNow} /></Show>
+        <Show when={props.edit}><Button hotkey="e" label={text().edit} color={theme().accent} run={edit} /></Show>
         <Button hotkey="d" label={text().remove} color={theme().error} run={remove} />
         <Show when={targetSessionID(row())}><Button hotkey="o" label={text().openSession} color={theme().accent} run={open} /></Show>
       </box>

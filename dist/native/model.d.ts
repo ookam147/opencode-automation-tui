@@ -92,6 +92,29 @@ export declare function targetSessionID(row: Automation): string | undefined;
 export declare function codeWake(row: Pick<Automation, "action" | "lastOutcome" | "lastOutput">): "woke" | "quiet" | undefined;
 /** "Run now" accepts only active timers; an event watch's action expects the event that triggered it. */
 export declare function canRunNow(row: Pick<Automation, "status" | "trigger" | "running">): boolean;
+/** A timer trigger, the only kind an update over HTTP may set. */
+export type TimerTrigger = Exclude<AutomationTrigger, {
+    type: "event";
+}>;
+/** Fields of `experimental.automation.update` (OpenCode 2.6+); `false` removes, `state: null` resets. */
+export type AutomationChanges = {
+    name?: string;
+    trigger?: TimerTrigger;
+    action?: AutomationAction;
+    expires?: string | false;
+    timeout?: string | false;
+    state?: unknown;
+};
+export type EditField = "name" | "trigger" | "prompt" | "command" | "code" | "args" | "expires" | "timeout" | "state";
+/**
+ * What the window offers to edit in place. An update over HTTP runs unattended: what OpenCode approves again passes
+ * only where config already allows it, and an event watch's trigger or action never changes there.
+ */
+export declare function editableFields(row: Pick<Automation, "trigger" | "action">): EditField[];
+/** Edits OpenCode authorizes again: a shell or code action or schedule, or a subagent's prompt. They may need the agent. */
+export declare function needsApproval(row: Pick<Automation, "action">, field: EditField): boolean;
+/** Whether OpenCode refused an update for want of an approval only a tool call in the owning session can give. */
+export declare function wantsApproval(error: unknown): boolean;
 /** Whether an automation concerns a session: created there, or prompting it. */
 export declare function belongsTo(row: Automation, sessionID: string | undefined): boolean;
 /** The body of an action: its prompt, script or command. */

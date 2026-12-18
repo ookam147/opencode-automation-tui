@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { actionBody, belongsTo, canRunNow, codeWake, countAutomations, describeTrigger, selectAutomations, sortAutomations, targetSessionID, type AutomationRow } from "./model.js"
+import { actionBody, belongsTo, canRunNow, codeWake, countAutomations, describeTrigger, editableFields, needsApproval, selectAutomations,
+  sortAutomations, targetSessionID, wantsApproval, type AutomationRow } from "./model.js"
 
 const rows: AutomationRow[] = [
   { id: "aut_a", sessionID: "ses_a", name: "喝水", action: { type: "prompt", prompt: "提醒喝水", to: { session: "ses_a" } }, trigger: { type: "at", at: "in 5 minutes" }, tz: "Asia/Shanghai", directory: "/work/reminders", status: "done", runCount: 1, session: { id: "ses_a", title: "健康提醒" } },
@@ -8,6 +9,37 @@ const rows: AutomationRow[] = [
   { id: "aut_d", sessionID: "ses_c", name: "Ping", action: { type: "prompt", prompt: "ping", to: { session: "ses_a" } }, trigger: { type: "event", server: "github", event: "push" }, tz: "UTC", directory: "/work", status: "active", runCount: 0 },
   { id: "aut_e", sessionID: "ses_b", name: "Triage", action: { type: "prompt", prompt: "triage", to: { subagent: "explore" } }, trigger: { type: "every", every: "1 day" }, tz: "UTC", directory: "/work", status: "active", runCount: 0 },
 ]
+
+describe("in-place edits", () => {
+  test("offer only what an unattended update can change for each kind", () => {
+    const [prompt, shell, code, watch, subagent] = rows
+    expect(editableFields(prompt!)).toEqual(["name", "trigger", "prompt", "expires"])
+    expect(editableFields(shell!)).toEqual(["name", "trigger", "command", "expires", "timeout"])
+    expect(editableFields(code!)).toEqual(["name", "trigger", "code", "args", "expires", "timeout", "state"])
+    // An event watch's trigger and action change only through the agent.
+    expect(editableFields(watch!)).toEqual(["name", "expires"])
+    expect(editableFields(subagent!)).toEqual(["name", "trigger", "prompt", "expires"])
+  })
+  test("flag edits OpenCode approves again", () => {
+    const [prompt, shell, code, , subagent] = rows
+    expect(needsApproval(prompt!, "trigger")).toBe(false)
+    expect(needsApproval(prompt!, "prompt")).toBe(false)
+    expect(needsApproval(shell!, "trigger")).toBe(true)
+    expect(needsApproval(code!, "trigger")).toBe(true)
+    expect(needsApproval(code!, "timeout")).toBe(false)
+    expect(needsApproval(shell!, "command")).toBe(true)
+    expect(needsApproval(code!, "code")).toBe(true)
+    expect(needsApproval(code!, "args")).toBe(true)
+    expect(needsApproval(subagent!, "prompt")).toBe(true)
+  })
+  test("recognize a refusal that only the owning session's agent can get past", () => {
+    const named = (name: string, message: string) => Object.assign(new Error(message), { name })
+    expect(wantsApproval(named("ForbiddenError", "Permission bash needs approval, and nobody is present to give it"))).toBe(true)
+    expect(wantsApproval(named("InvalidRequestError", "Create or update an event automation from a tool call in a local session"))).toBe(true)
+    expect(wantsApproval(named("InvalidRequestError", "Invalid duration: soon"))).toBe(false)
+    expect(wantsApproval("Forbidden")).toBe(false)
+  })
+})
 
 describe("automation presentation", () => {
   test("run now accepts only active timers that are not already running", () => {

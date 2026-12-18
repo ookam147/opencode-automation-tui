@@ -28,6 +28,8 @@ export type AutomationWindowProps = {
     /** Automations whose Run now is still in flight: shown as running, and not offered to run again. */
     launching?: Accessor<ReadonlySet<string>>;
     remove(row: AutomationRow): void | Promise<void>;
+    /** Edits in place (OpenCode 2.6+); the shortcut is hidden without it. */
+    edit?(row: AutomationRow): void | Promise<void>;
     openSession(row: AutomationRow): void | Promise<void>;
     close(): void | Promise<void>;
     /** Rows the window may take; it fills its parent when omitted. */
